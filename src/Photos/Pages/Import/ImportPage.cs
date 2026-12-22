@@ -58,7 +58,8 @@ public sealed class ImportPage(ReadImport read, StartImport start, LookForImport
         page.Add(new Card("import.choose",
             new El(Tag.P, new T("import.choose_intro")),
             new Form("/import",
-                new FormSelect("folder", "sources.folder", Form, [.. _view.Folders.Select(f => new Choice(f, "", Text: f))]),
+                new FormSelect("folder", "sources.folder", Form, // the folder of the last move first, so "run it again" means that one
+                    [.. _view.Folders.OrderBy(f => f == _view.Folder ? 0 : 1).Select(f => new Choice(f, "", Text: f))]),
                 new Button(_view.State.Length > 0 ? "import.again" : "import.start", ButtonKind.Primary) { IconName = Ic.Download })));
         page.Add(again);
     }
