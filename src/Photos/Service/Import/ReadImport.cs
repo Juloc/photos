@@ -39,7 +39,7 @@ public sealed class ReadImport : Service<None, ImportView>
         // the look at the folders: its progress only for the person who asked for it
         var look = batch.Add("""
             select case when r.state = 'looking' and not exists (select 1 from jobs j where j.kind = 'folders' and j.state in ('waiting', 'running')) then 'unreachable' else r.state end,
-                   (select j.id from job_runs j where j.id = r.run_id and j.actor = $2)
+                   (select j.id from job_runs j where j.id = r.run_id and j.actor = $1)
             from source_root r where r.id = 1
             """, static r => (State: r.GetString(0), Run: r.IsDBNull(1) ? (long?)null : r.GetInt64(1)), c.UserId.ToString());
         await batch.RunAsync(c.Ct);

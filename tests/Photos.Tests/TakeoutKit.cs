@@ -19,7 +19,7 @@ internal sealed class ZipMaker
         if (deflate)
         {
             using var into = new MemoryStream();
-            using (var pack = new DeflateStream(into, CompressionLevel.Fastest, leaveOpen: true)) pack.Write(data);
+            using (var pack = new DeflateStream(into, CompressionLevel.Optimal, leaveOpen: true)) pack.Write(data);
             packed = into.ToArray();
         }
         _items.Add(new Item(name, data, packed, deflate ? 8 : 0, sizeSaid ?? data.Length, crcSaid ?? Crc(data)));
