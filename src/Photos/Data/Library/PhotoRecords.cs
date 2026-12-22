@@ -23,10 +23,17 @@ public sealed record Neighbour(Guid Asset, bool Derived);
 
 /// <summary>Everything the viewer shows of one photo: the facts, the favourite mark, the neighbours in the order of the timeline and the place in its day.</summary>
 public sealed record ViewerData(Guid Asset, DateTime ShownAt, bool DayKnown, bool Favourite, bool Derived, string FileName, string MediaType, long Bytes, int? Width, int? Height,
-    double? Lat, double? Lon, string? Camera, string? Lens, int PositionInDay, int CountInDay, IReadOnlyList<Neighbour> Newer, IReadOnlyList<Neighbour> Older);
+    double? Lat, double? Lon, string? Camera, string? Lens, int PositionInDay, int CountInDay, IReadOnlyList<Neighbour> Newer, IReadOnlyList<Neighbour> Older, string? Folder, bool HasOriginal);
 
-/// <summary>One photo in the bin: when it went in (it is removed 30 days later).</summary>
-public sealed record BinRow(Guid Asset, DateTimeOffset DeletedAt, bool Derived);
+/// <summary>One photo in the bin: when it went in (it is removed 30 days later). One of a folder is then only hidden: the file stays.</summary>
+public sealed record BinRow(Guid Asset, DateTimeOffset DeletedAt, bool Derived, bool FromFolder);
 
 /// <summary>What a door needs to answer a file of a photo the person may see: what it is, the hash (the name of the derived files), the stored edit, and the path in the originals tree (null for a picture that lies only in a folder that is read in place).</summary>
-public sealed record OpenedPhoto(Guid Asset, string? Path, string MediaType, byte[] Sha256, string FileName, string? EditJson, bool Derived);
+public sealed record OpenedPhoto(Guid Asset, string? Path, string MediaType, byte[] Sha256, string FileName, string? EditJson, bool Derived)
+{
+    /// <summary>For a picture without a path in the tree: where the person's own sources have it now.</summary>
+    public IReadOnlyList<SourcePlace> Places { get; init; } = [];
+}
+
+/// <summary>A file of a source folder as it was read: its path below the folder, its size and its last write time (ticks).</summary>
+public sealed record SourcePlace(string Folder, string Path, long Bytes, long Modified);

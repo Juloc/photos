@@ -2,10 +2,10 @@ using Base.Core;
 
 namespace Photos.Library;
 
-/// <summary>The two permissions of the library (SEC-03): a member reads and writes their own photos; the role admin holds both and names none.</summary>
+/// <summary>The permissions of the library (SEC-03): a member reads and writes their own photos; only the role admin, which holds every permission and names none, says which folder fills whose library.</summary>
 public static class PhotoPermissions
 {
-    public const string Read = "photos.read", Write = "photos.write";
+    public const string Read = "photos.read", Write = "photos.write", Sources = "photos.sources";
 }
 
 /// <summary>The one setting of this slice and what follows from it (OPS-03): the largest picture of an upload, in megabytes.</summary>

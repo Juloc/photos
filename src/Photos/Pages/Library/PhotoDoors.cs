@@ -9,12 +9,12 @@ using Microsoft.Net.Http.Headers;
 namespace Photos.Library;
 
 /// <summary>
-/// The doors of a photo that are no page (SEC-03; each is on the list <c>BaseAppOptions.RawDoors</c>): the upload of the browser and the three file doors. Every one asks the session first, then the permission, and a file door asks <c>visible_assets</c> through
+/// The doors of a photo that are no page (SEC-03; each is on the list <c>BaseAppOptions.RawDoors</c>): the upload of the browser and the two doors of the small pictures (the original is a page, <see cref="OriginalPage"/>). Every one asks the session first, then the permission, and a file door asks <c>visible_assets</c> through
 /// <see cref="OpenPhoto"/> before a byte is read; a photo of another person, one in the bin and one that does not exist are one and the same 404.
 /// </summary>
 public static class PhotoDoors
 {
-    public const string UploadPath = "/api/photos/upload", TilePattern = "/p/{asset}/tile", ViewPattern = "/p/{asset}/view", OriginalPattern = "/p/{asset}/original";
+    public const string UploadPath = "/api/photos/upload", TilePattern = "/p/{asset}/tile", ViewPattern = "/p/{asset}/view";
     private const int MaxFilesPerRequest = 20;
     private const long Slack = 256 * 1024;
 
@@ -23,7 +23,6 @@ public static class PhotoDoors
         app.MapPost(UploadPath, (Func<HttpContext, Task<IResult>>)UploadAsync).ExcludeFromDescription();
         app.MapGet(TilePattern, (Func<HttpContext, string, Task<IResult>>)((ctx, asset) => DerivedAsync(ctx, asset, DerivedCache.Tile))).ExcludeFromDescription();
         app.MapGet(ViewPattern, (Func<HttpContext, string, Task<IResult>>)((ctx, asset) => DerivedAsync(ctx, asset, DerivedCache.View))).ExcludeFromDescription();
-        app.MapGet(OriginalPattern, (Func<HttpContext, string, Task<IResult>>)OriginalAsync).ExcludeFromDescription();
     }
 
     // ---- the files ----
@@ -44,20 +43,6 @@ public static class PhotoDoors
                 return Error.NotFound();
             }
             return FileAnswer.Stream(stream, "image/webp");
-        });
-
-    /// <summary>The original as a download (an attachment with its own name and the type its bytes said).</summary>
-    private static async Task<IResult> OriginalAsync(HttpContext ctx, string asset) =>
-        await FileAnswer.GuardedAsync(ctx, PhotoPermissions.Read, async (scope, caller) =>
-        {
-            if (!Guid.TryParse(asset, out var id)) return Error.NotFound();
-            var found = await scope.Run(ctx.RequestServices.GetRequiredService<OpenPhoto>(), id, ctx.RequestAborted);
-            if (!found.Ok) return found.Error!;
-            var full = OriginalPaths.Resolve(ctx.RequestServices.GetRequiredService<OriginalsRoot>().Path, found.Value.Path);      // null for a picture of a folder
-            if (full is null || !File.Exists(full)) return Error.NotFound();
-            var type = FileKinds.IsImage(found.Value.MediaType) ? found.Value.MediaType : FileKinds.Binary;
-            var name = string.IsNullOrWhiteSpace(found.Value.FileName) ? Path.GetFileName(full) : found.Value.FileName;
-            return FileAnswer.Stream(new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true), type, name);
         });
 
     // ---- the upload ----

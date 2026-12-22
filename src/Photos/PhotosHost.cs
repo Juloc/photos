@@ -35,7 +35,7 @@ public static class PhotosHost
             new("POST", PhotoDoors.UploadPath, DoorProof.Session),
             new("GET", PhotoDoors.TilePattern, DoorProof.Session),
             new("GET", PhotoDoors.ViewPattern, DoorProof.Session),
-            new("GET", PhotoDoors.OriginalPattern, DoorProof.Session),
+            new("GET", SourceDoors.RunPattern, DoorProof.Session),
         ],
         // the one setting of this slice: the largest photo of an upload, in megabytes (OPS-03)
         Settings = [SettingRule.Int(PhotoLimits.MaxMbKey, SettingScope.Instance, 1, PhotoLimits.MaxMbLimit)],
@@ -46,6 +46,7 @@ public static class PhotosHost
             new("/collections", "nav.collections", "grid", PhotoPermissions.Read),
             new("/map", "nav.map", "globe", PhotoPermissions.Read),
             new("/settings", "settings.title", "sliders", Permissions.Session, Foot: true),
+            new("/sources", "sources.title", "folder", PhotoPermissions.Read, SettingsGroup: "settings.group.app", SubKey: "sources.place_sub"),
             new("/settings/photos", "settings.photos", "image", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.photos_sub"),
         ],
         Roles =
@@ -85,6 +86,7 @@ public static class PhotosHost
         app.UseBase();
         app.MapBase();
         app.MapPhotoDoors();
+        app.MapSourceDoors();
         return app;
     }
 

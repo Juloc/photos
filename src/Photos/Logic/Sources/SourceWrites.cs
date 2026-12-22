@@ -1,3 +1,4 @@
+using Base.Core;
 using Base.Data;
 using Base.Web;
 
@@ -25,6 +26,26 @@ public static class SourceWrites
         if (rows.Count == 0) return false;
         await jobs.QueueAsync(tx, JobKind, $"{source}:{rows[0]}:0", new SourceJob(source, rows[0], 0), null, ct);
         return true;
+    }
+
+    /// <summary>
+    /// A person asks for a read: of a source of their own, or of any for an administrator (<paramref name="all"/>); another one is "not found". The run of the progress page is made here, so the page shows it at once. False when a read
+    /// runs already. <paramref name="approveMissing"/> answers the question of the last read and is taken only while one is open.
+    /// </summary>
+    public static async ValueTask<Result<bool>> AskReadAsync(SqlTx tx, Guid source, Guid person, bool all, bool approveMissing, JobRuns runs, Jobs jobs, CancellationToken ct)
+    {
+        var rows = await tx.QueryAsync($"select s.folder, s.state, s.run_id, {Reading} from sources s where s.id = $1 and (s.person = $2 or $3::boolean) for no key update of s",
+            static r => (Folder: r.GetString(0), State: r.GetString(1), Run: r.IsDBNull(2) ? (long?)null : r.GetInt64(2), Busy: r.GetBoolean(3)), ct, source, person, all);
+        if (rows.Count == 0) return Error.NotFound();
+        var row = rows[0];
+        if (approveMissing && row.State != "confirm") return false;
+        if (row.State == "reading")
+        {
+            if (row.Busy) return false;
+            if (row.Run is { } left) await runs.EndAsync(left, "source_failed", ct);      // its job is gone: the run would stay open for ever
+        }
+        var run = await runs.StartAsync("photos.source", row.Folder, [new(SourceReader.LookStep, 1), new(SourceReader.ReadStep, 9)], source.ToString(), person.ToString(), ct);
+        return await StartReadAsync(tx, source, run, approveMissing, jobs, ct);
     }
 
     /// <summary>

@@ -30,13 +30,23 @@ public sealed class ViewerPage(ReadViewer read) : Page
         var id = _p.Asset;
         page.Title("photos.viewer").Back("/").KeepTitle().Layout("viewer");
         page.Add(new Stage(_p));
+        if (!_p.HasOriginal) page.Add(Notice.Warn("photos.original_missing"));
         page.Add(new Strip(_p));
         page.Add(new Card("photos.facts", new Facts(_p)));
         if (!_canWrite) return;
         page.Add(new El(Tag.Div,
             new PostButton($"/p/{id}/favourite", _p.Favourite ? "photos.unfavourite" : "photos.favourite") { Kind = ButtonKind.Outline, Mini = false, IconName = "heart", Fields = [("on", _p.Favourite ? "0" : "1"), ("next", _here)] },
-            new LinkButton($"/p/{id}/original", "photos.download", ButtonKind.Outline) { IconName = "download" },
+            _p.HasOriginal ? new LinkButton($"/p/{id}/original", "photos.download", ButtonKind.Outline) { IconName = "download" } : new Text(""),
             new PostButton($"/p/{id}/trash", "photos.to_bin") { Kind = ButtonKind.QuietDanger, Mini = false, IconName = Ic.Trash, Fields = [("next", _p.Older.Count > 0 ? "/p/" + _p.Older[0].Asset : _p.Newer.Count > 0 ? "/p/" + _p.Newer[^1].Asset : "/")] }).Class("cluster").Class("actions-row"));
+    }
+
+    /// <summary>The large picture (the viewer copy), or the calm placeholder while it is made.</summary>
+    internal static void Picture(ref Html h, Guid asset, bool derived)
+    {
+        h.Open(Tag.Figure); h.Class("vw-photo"u8);
+        if (derived) { h.Open(Tag.Img); h.SetUrl(Attr.Src, "/p/", asset, "/view"); h.Set(Attr.Alt, ""); h.Close(Tag.Img); }
+        else { h.Open(Tag.Div); h.Class("vw-wait"u8); Icon.Write(ref h, Ic.Image); h.Open(Tag.P); h.T("photos.preparing"); h.Close(Tag.P); h.Close(Tag.Div); }
+        h.Close(Tag.Figure);
     }
 
     /// <summary>The picture with the links to the newer and the older photo at its sides.</summary>
@@ -47,10 +57,7 @@ public sealed class ViewerPage(ReadViewer read) : Page
             h.Use("p/ViewerPage.css");
             h.Open(Tag.Div); h.Class("vw-stage"u8);
             Step(ref h, p.Newer.Count > 0 ? p.Newer[^1].Asset : null, "photos.newer", Ic.Left, "vw-prev"u8);
-            h.Open(Tag.Figure); h.Class("vw-photo"u8);
-            if (p.Derived) { h.Open(Tag.Img); h.SetUrl(Attr.Src, "/p/", p.Asset, "/view"); h.Set(Attr.Alt, ""); h.Close(Tag.Img); }
-            else { h.Open(Tag.Div); h.Class("vw-wait"u8); Icon.Write(ref h, Ic.Image); h.Open(Tag.P); h.T("photos.preparing"); h.Close(Tag.P); h.Close(Tag.Div); }
-            h.Close(Tag.Figure);
+            Picture(ref h, p.Asset, p.Derived);
             Step(ref h, p.Older.Count > 0 ? p.Older[0].Asset : null, "photos.older", Ic.Right, "vw-next"u8);
             h.Close(Tag.Div);
         }
@@ -108,6 +115,11 @@ public sealed class ViewerPage(ReadViewer read) : Page
             if (camera.Length > 0) { h.Text(camera); h.Text(" · "); }
             if (p.Width is { } w && p.Height is { } ht) h.Text(w.ToString(CultureInfo.InvariantCulture) + " × " + ht.ToString(CultureInfo.InvariantCulture)); else h.T("photos.unknown");
             h.Close(Tag.Dd);
+            if (p.Folder is { } folder)
+            {
+                h.Open(Tag.Dt); h.T("photos.fact_folder"); h.Close(Tag.Dt);
+                h.Open(Tag.Dd); h.Text(folder); h.Text(" · "); h.T("photos.folder_note"); h.Close(Tag.Dd);
+            }
             h.Open(Tag.Dt); h.T("photos.fact_file"); h.Close(Tag.Dt);
             h.Open(Tag.Dd); h.Text(p.FileName.Length > 0 ? p.FileName : "-"); h.Text(" · "); h.Bytes(p.Bytes); h.Close(Tag.Dd);
             h.Close(Tag.Dl);

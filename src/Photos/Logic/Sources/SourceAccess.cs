@@ -16,6 +16,9 @@ public sealed class SourceAccess(SourceRoot root, ISourceFs fs, SourceGate gate)
 {
     public Task<OpenedSource> OpenAsync(string folder, string relative, CancellationToken ct) => gate.RunAsync(() => Open(folder, relative), ct);
 
+    /// <summary>Closes an opened file through the gate (at once, or when a hung access comes back).</summary>
+    public ValueTask CloseAsync(ISourceFile file) => gate.CloseAsync(file);
+
     /// <summary>A stream over an opened file whose every piece is read through the gate; it closes the file.</summary>
     public Stream Read(ISourceFile file, long bytes) => new GatedStream(gate, file, bytes);
 

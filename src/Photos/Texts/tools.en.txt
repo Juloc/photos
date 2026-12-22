@@ -1,0 +1,4 @@
+# The words a model reads about the tools of Fotos (TOOL-01): one line per tool, English only.
+list_sources = Lists the picture folders that are read in place: folder name, whose library it fills, state (new, reading, ok, confirm, unreachable, empty, unreadable, failed), last read and counts. Never a picture.
+scan_source = Reads a picture folder again now, to take in new and changed files. This starts a background job; it can wake a sleeping storage drive. It returns false when a read runs already.
+scan_source.id = The id of the source, from list_sources.

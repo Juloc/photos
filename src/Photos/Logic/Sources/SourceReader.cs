@@ -137,10 +137,19 @@ public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, Sourc
     private async Task<bool> TakeAsync(Source source, Todo file, long maxBytes, CancellationToken ct)
     {
         if (file.Bytes > maxBytes) return false;
-        using var opened = await access.OpenAsync(source.Folder, file.Path, ct);
+        var opened = await access.OpenAsync(source.Folder, file.Path, ct);
         if (opened.State == OpenState.Unreachable) throw new SourceUnreachableException();
-        if (opened.State != OpenState.Ok || opened.Bytes != file.Bytes || opened.Modified != file.Modified) return false;
+        if (opened.State != OpenState.Ok) return false;
+        try
+        {
+            if (opened.Bytes != file.Bytes || opened.Modified != file.Modified) return false;       // being written: the next read takes it
+            return await CopyAndSaveAsync(source, file, opened, ct);
+        }
+        finally { await access.CloseAsync(opened.File!); }
+    }
 
+    private async Task<bool> CopyAndSaveAsync(Source source, Todo file, OpenedSource opened, CancellationToken ct)
+    {
         var tmp = Path.Combine(temp.Folder, Guid.NewGuid().ToString("N") + ".read");
         try
         {
