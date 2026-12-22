@@ -83,7 +83,11 @@ public static class PhotosHost
         builder.Services.TryAddSingleton<IDiskSpace, DiskSpace>();
         builder.Services.AddSingleton<OriginalsTree>();
         builder.Services.AddSingleton(sp => new Inbox(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", sp.GetRequiredService<IDiskSpace>()));
+        builder.Services.AddSingleton<InboxKeeper>();
         builder.Services.AddSingleton<InboxMover>();
+        builder.Services.AddSingleton<InboxRecovery>();
+        builder.Services.AddSingleton<PictureRebuild>();
+        builder.Services.TryAddSingleton(new MountTable(MountTable.ReadSystem));
         builder.Services.AddSingleton<DerivedCache>(sp => new DerivedCache(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "cache")));
         // folders read in place (decision 3): nothing here touches the drive; a test puts its own disk and time limit in before this
         builder.Services.TryAddSingleton<SourceRoot>(sp => new SourceRoot(sp.GetRequiredService<IConfiguration>()["PHOTOS_SOURCES"] ?? SourceRoot.Mount));
@@ -99,7 +103,8 @@ public static class PhotosHost
         builder.Services.AddSingleton(sp => new SourceTemp(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "tmp-sources")));
         builder.Services.AddSingleton<IJobHandler, SourceReadHandler>();    // kind "source": reads a folder, part by part
         builder.Services.AddSingleton<IJobHandler, SourceFoldersHandler>(); // kind "folders": which folders can be chosen, when a person asks
-        builder.Services.AddSingleton<IJobHandler, DeriveHandler>();       // kind "derive": the tile and the viewer copy of a photo whose small pictures are gone
+        builder.Services.AddSingleton<IJobHandler, RebuildHandler>();      // kind "rebuild": small pictures that are gone, when a person presses for it
+        builder.Services.AddSingleton<IJobHandler, RecoverHandler>();      // kind "recover": copies without a row into a library, when an administrator presses for it
         builder.Services.AddSingleton<IJobHandler, InboxHandler>();        // kind "inbox": from the inbox into the originals tree
         builder.Services.AddSingleton<IJobHandler, PurgeHandler>();        // kind "purge": the bin after 30 days and the files no library holds
         builder.Services.AddHostedService<PurgeSchedule>();               // queues the purge once a day

@@ -22,19 +22,20 @@ public sealed class ImportTests
         return s;
     }
 
-    private static async Task LookAsync(SourceKit s, (Guid Id, string Token) person)
+    private static async Task LookAsync(SourceKit s)
     {
-        Assert.Equal(HttpStatusCode.SeeOther, (await s.Post("/import", person.Token, ("do", "look"))).StatusCode);
+        Assert.Equal(HttpStatusCode.SeeOther, (await s.Post("/import", s.Admin.Token, ("do", "look"))).StatusCode);
         await s.SettleAsync();
     }
 
-    private static async Task<HttpResponseMessage> PostStartAsync(SourceKit s, (Guid Id, string Token) person, string folder = "Export") =>
-        await s.Post("/import", person.Token, ("folder", folder));
+    /// <summary>The administrator starts a move for a person, as on the page.</summary>
+    private static async Task<HttpResponseMessage> PostStartAsync(SourceKit s, Guid person, string folder = "Export", string? session = null) =>
+        await s.Post("/import", session ?? s.Admin.Token, ("folder", folder), ("person", person.ToString()));
 
     private static async Task MoveAsync(SourceKit s, (Guid Id, string Token) person, string folder = "Export")
     {
-        await LookAsync(s, person);
-        Assert.Equal(HttpStatusCode.SeeOther, (await PostStartAsync(s, person, folder)).StatusCode);
+        await LookAsync(s);
+        Assert.Equal(HttpStatusCode.SeeOther, (await PostStartAsync(s, person.Id, folder)).StatusCode);
         await s.SettleAsync();
     }
 
@@ -108,10 +109,8 @@ public sealed class ImportTests
 
         // the way of an upload: in the tree by its day, the inbox empty, small pictures made
         Assert.Equal(5, s.TreeFiles().Length);
-        Assert.Empty(s.InboxFiles());
         Assert.Equal(0, await s.Count("select count(*) from assets where derived_at is null or inbox_since is not null"));
         Assert.Contains(s.TreeFiles(), f => f.Contains(Path.Combine("2019", "05")));
-        Assert.Equal(1, await s.Count("select count(*) from import_claims where folder = 'Export' and person = $1", me.Id));
 
         var shown = await s.Text("/import", me.Token);
         Assert.Contains("Der Umzug ist fertig", shown);
@@ -199,7 +198,7 @@ public sealed class ImportTests
     }
 
     [Fact]
-    public async Task Another_person_sees_no_move_no_picture_no_album_and_cannot_choose_the_folder()
+    public async Task Another_person_sees_no_move_no_picture_and_no_album()
     {
         await using var s = await StartAsync();
         var me = s.Member;
@@ -213,20 +212,47 @@ public sealed class ImportTests
         foreach (var path in new[] { $"/p/{one}", $"/p/{one}/tile", $"/p/{one}/original", $"/albums/{album}", $"/api/photos/source-runs/{run}" })
             Assert.Equal(HttpStatusCode.NotFound, (await s.Get(path, other.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await s.Get($"/api/photos/source-runs/{run}?since=0", me.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await s.Get($"/api/photos/source-runs/{run}?since=0", s.Admin.Token)).StatusCode);
         var page = await s.Text("/import", other.Token);
         Assert.DoesNotContain("Der Umzug ist fertig", page);
         Assert.DoesNotContain("broken.jpg", page);
-        Assert.DoesNotContain("value=\"Export\"", page);
-        await PostStartAsync(s, other);
-        await s.SettleAsync();
-        Assert.Equal(0, await s.Count("select count(*) from imports where person = $1", other.Id));
-        Assert.Equal(0, await s.Count("select count(*) from library_items where person = $1", other.Id));
-        var token = await AlbumKit.ToolTokenAsync(s, other.Id);
-        var read = (await AlbumKit.ToolAsync(s, token, "read_import", new { })).Text;
+        var read = (await AlbumKit.ToolAsync(s, await AlbumKit.ToolTokenAsync(s, other.Id), "read_import", new { })).Text;
         Assert.DoesNotContain("broken.jpg", read);
         Assert.DoesNotContain("Export", read);
-        var mine = (await AlbumKit.ToolAsync(s, await AlbumKit.ToolTokenAsync(s, me.Id), "read_import", new { })).Text;
-        Assert.Contains("broken.jpg", mine);
+    }
+
+    [Fact]
+    public async Task Only_an_administrator_starts_a_move_and_a_member_never_sees_a_folders_name()
+    {
+        await using var s = await StartAsync();
+        var me = s.Member;
+        s.Put("Secretfolder/a.zip", new ZipMaker().Add(Photos2019 + "a.jpg", Takeout.Jpeg(30, 20, 10)).Build());
+        await LookAsync(s);
+
+        // a member: no form, no look, no start, neither on the page nor through the tool
+        var page = await s.Text("/import", me.Token);
+        Assert.Contains("takeout.google.com", page);
+        Assert.DoesNotContain("Secretfolder", page);
+        Assert.Equal(HttpStatusCode.Forbidden, (await s.Post("/import", me.Token, ("do", "look"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostStartAsync(s, me.Id, "Secretfolder", me.Token)).StatusCode);
+        var token = await AlbumKit.ToolTokenAsync(s, me.Id, "start_import");
+        var (ok, _) = await AlbumKit.TryToolAsync(s, token, "start_import", new { folder = "Secretfolder", person = me.Id });
+        Assert.False(ok);
+        Assert.Equal(0, await s.Count("select count(*) from imports"));
+        Assert.DoesNotContain("Secretfolder", (await AlbumKit.ToolAsync(s, token, "read_import", new { })).Text);
+
+        // the administrator sees the folders and starts it for the member, who then follows it without the folder's name
+        Assert.Contains("Secretfolder", await s.Text("/import", s.Admin.Token));
+        Assert.Contains("Secretfolder", (await AlbumKit.ToolAsync(s, await AlbumKit.ToolTokenAsync(s, s.Admin.Id), "read_import", new { })).Text);
+        await MoveAsync(s, me, "Secretfolder");
+        Assert.Equal(1, await s.Count("select count(*) from library_items where person = $1", me.Id));
+        Assert.Equal(0, await s.Count("select count(*) from library_items where person = $1", s.Admin.Id));
+        var done = await s.Text("/import", me.Token);
+        Assert.Contains("Der Umzug ist fertig", done);
+        Assert.DoesNotContain("Secretfolder", done);
+        Assert.DoesNotContain("Secretfolder", (await AlbumKit.ToolAsync(s, token, "read_import", new { })).Text);
+        Assert.Contains("Mira", await s.Text("/import", s.Admin.Token));
+        Assert.DoesNotContain("Secretfolder", await s.Text("/sources", me.Token));
     }
 
     [Fact]
@@ -310,7 +336,7 @@ public sealed class ImportTests
         await MoveAsync(s, s.Member);
         Assert.Equal(1, await s.Count("select count(*) from imports where state = 'failed' and problem = 'no_zips'"));
         Assert.Contains("keine Zip-Datei", await s.Text("/import", s.Member.Token));
-        foreach (var folder in new[] { "..", "Export/..", "/etc", "Nothing" }) Assert.False((int)(await PostStartAsync(s, s.Member, folder)).StatusCode is >= 300 and < 400, folder);
-        Assert.Equal(1, await s.Count("select count(*) from import_claims"));
+        foreach (var folder in new[] { "..", "Export/..", "/etc", "Nothing" }) Assert.False((int)(await PostStartAsync(s, s.Member.Id, folder)).StatusCode is >= 300 and < 400, folder);
+        Assert.False((int)(await PostStartAsync(s, Guid.NewGuid())).StatusCode is >= 300 and < 400);
     }
 }

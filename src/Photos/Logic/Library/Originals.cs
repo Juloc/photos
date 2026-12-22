@@ -9,17 +9,18 @@ namespace Photos.Library;
 public sealed record Original(Stream? Content, long Length, bool Unreachable, bool Moved = false);
 
 /// <summary>
-/// Opens the original of a picture the caller has already let the person see: from the inbox while it waits there, else from the originals tree through its gate, or for a picture of a folder through the sources' gate from a source of its owner and
+/// Opens the original of a picture the caller has already let the person see: from the inbox while a copy is there, else from the originals tree through its gate, or for a picture of a folder through the sources' gate from a source of its owner and
 /// only while the file is still what was read then.
 /// </summary>
 public static class Originals
 {
     public static async Task<Original> OpenAsync(OpenedPhoto photo, Inbox inbox, OriginalsTree tree, SourceAccess access, CancellationToken ct)
     {
-        if (photo.InInbox)
+        // while there is a copy on the data disk it is read from there, so the drive can sleep on
+        if (photo.InInbox || photo.Kept)
         {
-            var copy = inbox.Open(photo.Asset, photo.MediaType);
-            return copy is null ? new(null, 0, false, Moved: true) : new(copy, copy.Length, false);
+            if (inbox.Open(photo.Asset, photo.MediaType) is { } copy) return new(copy, copy.Length, false);
+            if (photo.InInbox) return new(null, 0, false, Moved: true);
         }
         if (photo.Path is { } path) return await tree.OpenAsync(path, photo.TreeMarker, ct);
         var unreachable = false;

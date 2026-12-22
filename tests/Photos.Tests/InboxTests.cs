@@ -35,7 +35,6 @@ public sealed class InboxTests
         var path = await s.One<string>("select path from assets where id = $1", asset);
         Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(s.TreeRoot, path)));
         Assert.Equal(0, await s.Count("select count(*) from assets where inbox_since is not null"));
-        Assert.Empty(s.InboxFiles());
         Assert.Empty(Directory.Exists(Path.Combine(s.TreeRoot, ".tmp")) ? Directory.GetFiles(Path.Combine(s.TreeRoot, ".tmp")) : []);
     }
 
@@ -98,6 +97,8 @@ public sealed class InboxTests
         Assert.False(await s.Mover.PassAsync(default));
         Assert.Equal("ok", await State(s));
         Assert.Equal(2, s.TreeFiles().Length);
+        Assert.Equal(2, s.InboxFiles().Length);       // kept until the tree was read again
+        await s.SecondReadsAsync();
         Assert.Empty(s.InboxFiles());
     }
 
@@ -155,6 +156,7 @@ public sealed class InboxTests
         var one = await AlbumKit.UploadAsync(s, s.Member, 8, "one.png");
         await s.Mover.PassAsync(default);
         Assert.True(File.Exists(Path.Combine(s.TreeRoot, OriginalsTree.MarkerName)));
+        await s.SecondReadsAsync();       // the copy of the first picture is gone
 
         // the drive is not mounted: an empty folder stands where the tree was
         var away = s.TreeRoot + ".away";
@@ -273,19 +275,5 @@ public sealed class InboxTests
         Assert.Equal(0, await s.Count("select count(*) from tree_deletes"));
         await AssertMovedAsync(s, again, SourceKit.Png(9));
         Assert.Single(s.TreeFiles());
-    }
-
-    [Fact]
-    public async Task A_copy_in_the_inbox_without_a_row_goes_only_after_a_day()
-    {
-        await using var s = await StartAsync();
-        s.Inbox.Ensure();
-        var copy = s.Inbox.PathOf(Guid.CreateVersion7(), "image/png");
-        await File.WriteAllBytesAsync(copy, SourceKit.Png(8));       // as between an upload's rename and its commit
-        await s.Mover.PassAsync(default);
-        Assert.True(File.Exists(copy));
-        File.SetLastWriteTimeUtc(copy, DateTime.UtcNow.AddDays(-2));
-        await s.Mover.PassAsync(default);
-        Assert.False(File.Exists(copy));
     }
 }

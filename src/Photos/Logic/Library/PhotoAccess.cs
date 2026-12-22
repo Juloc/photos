@@ -12,7 +12,7 @@ public static class PhotoAccess
     private const string Chosen = "(select li.id from visible_assets($1) v join library_items li on li.id = v.item_id where v.asset_id = $2 order by (li.person = $1) desc limit 1)";
 
     public const string Sql = $"""
-        select a.id, a.path, a.media_type, a.sha256, li.file_name, li.edit::text, a.derived_at is not null, li.shown_at, a.inbox_since is not null, (select marker from originals_tree where id = 1)
+        select a.id, a.path, a.media_type, a.sha256, li.file_name, li.edit::text, a.derived_at is not null, li.shown_at, a.inbox_since is not null, (select marker from originals_tree where id = 1), a.kept_since is not null
         from library_items li join assets a on a.id = li.asset where li.id = {Chosen}
         """;
 
@@ -28,6 +28,7 @@ public static class PhotoAccess
         ShownAt = r.GetDateTime(7),
         InInbox = r.GetBoolean(8),
         TreeMarker = r.IsDBNull(9) ? null : r.GetString(9),
+        Kept = r.GetBoolean(10),
     };
 
     public static SourcePlace Place(NpgsqlDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt64(2), r.GetInt64(3));

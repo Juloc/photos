@@ -57,6 +57,9 @@ internal sealed partial class SourceKit : IAsyncDisposable
     public SpyTreeFs Tree { get; } = new();
     public FakeDisk Disk { get; } = new();
 
+    /// <summary>The list of mounts the app reads (as /proc/self/mountinfo writes it).</summary>
+    public string Mounts { get; set; } = "20 1 8:1 / / rw - ext4 /dev/sda1 rw\n";
+
     public static async Task<SourceKit> StartAsync(TimeSpan? limit = null, TimeSpan? treeLimit = null)
     {
         var s = new SourceKit();
@@ -67,6 +70,7 @@ internal sealed partial class SourceKit : IAsyncDisposable
             b.Services.AddSingleton<ITreeFs>(s.Tree);
             if (treeLimit is { } treeWait) b.Services.AddSingleton(new TreeGate(new SourceGate(treeWait)));
             b.Services.AddSingleton<IDiskSpace>(s.Disk);
+            b.Services.AddSingleton(new MountTable(() => s.Mounts));
         });
         s.Admin = await s.Kit.AddPersonAsync("Admin", "admin");
         s.Member = await s.Kit.AddPersonAsync("Mira", "member");

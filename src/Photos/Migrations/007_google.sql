@@ -21,12 +21,6 @@ create table imports (
   unsupported_kinds text not null default ''
 );
 
--- A folder whose export one person moved over is theirs: nobody else can choose it.
-create table import_claims (
-  folder text primary key,
-  person uuid not null references users (id) on delete cascade
-);
-
 create table import_zips (
   person   uuid not null references users (id) on delete cascade,
   name     text not null,

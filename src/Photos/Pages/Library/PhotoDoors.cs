@@ -28,7 +28,12 @@ public static class PhotoDoors
 
     // ---- the files ----
 
-    /// <summary>The tile or the viewer copy: from the cache when it is there, else the job is queued and the answer is 404 until it is ready (the page draws its placeholder).</summary>
+    // a small grey see-through picture (our own bytes), for a small picture that is gone
+    private static readonly byte[] Missing = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNoaGjQQMYMpAsAAI2xGoFjMY2tAAAAAElFTkSuQmCC");
+
+    /// <summary>
+    /// The tile or the viewer copy from the cache; when it is gone, a placeholder. A page view starts nothing that would touch a drive: lost small pictures are made again when a person presses for it on "Bildquellen".
+    /// </summary>
     private static async Task<IResult> DerivedAsync(HttpContext ctx, string asset, int side) =>
         await FileAnswer.GuardedAsync(ctx, PhotoPermissions.Read, async (scope, caller) =>
         {
@@ -37,13 +42,7 @@ public static class PhotoDoors
             if (!found.Ok) return found.Error!;
             var cache = ctx.RequestServices.GetRequiredService<DerivedCache>();
             var photo = found.Value;
-            var stream = cache.Open(photo.Sha256, side, photo.EditJson);
-            if (stream is null)
-            {
-                await scope.Run(ctx.RequestServices.GetRequiredService<QueueDerive>(), id, ctx.RequestAborted);
-                return Error.NotFound();
-            }
-            return FileAnswer.Stream(stream, "image/webp");
+            return cache.Open(photo.Sha256, side, photo.EditJson) is { } stream ? FileAnswer.Stream(stream, "image/webp") : FileAnswer.Stream(new MemoryStream(Missing), "image/png");
         });
 
     // ---- the upload ----
@@ -71,8 +70,9 @@ public static class PhotoDoors
         if (!scope.Allows(PhotoPermissions.Write)) { await errors.WriteAsync(ctx, Error.Forbidden(), caller); return Results.Empty; }
         var limit = await scope.Run(ctx.RequestServices.GetRequiredService<ReadUploadLimit>(), default, ct);
         if (!limit.Ok) { await errors.WriteAsync(ctx, limit.Error!, caller); return Results.Empty; }
-        var (maxBytes, room) = (limit.Value.MaxBytes, limit.Value.Room);
-        if (room <= 0) return Answer(ctx, wantsJson, 0, PhotoErrors.Of(PhotoErrors.InboxFull));
+        var maxBytes = limit.Value;
+        var makeRoom = ctx.RequestServices.GetRequiredService<MakeInboxRoom>();
+        var keeper = ctx.RequestServices.GetRequiredService<InboxKeeper>();
         var bodyCap = maxBytes * MaxFilesPerRequest + Slack;
         if (request.ContentLength > bodyCap) return Answer(ctx, wantsJson, 0, PhotoErrors.Of(PhotoErrors.TooLarge));
         if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } cap) cap.MaxRequestBodySize = bodyCap;
@@ -107,6 +107,10 @@ public static class PhotoDoors
                 if (name != "file" || !(disposition.FileName.HasValue || disposition.FileNameStar.HasValue)) continue;
                 if (++files > MaxFilesPerRequest) { first ??= PhotoErrors.Of(PhotoErrors.Failed); break; }
                 var shown = HeaderUtilities.RemoveQuotes(disposition.FileNameStar).Value ?? HeaderUtilities.RemoveQuotes(disposition.FileName).Value;
+                var made = await scope.Run(makeRoom, Math.Min(maxBytes, request.ContentLength ?? maxBytes), ct);
+                if (!made.Ok) { first ??= made.Error; break; }
+                keeper.Delete(made.Value);       // after the commit: copies that passed their second read made room
+                var room = made.Value.Bytes;
                 if (room <= 0) { first ??= PhotoErrors.Of(PhotoErrors.InboxFull); break; }
                 var taken = await PhotoIntake.TakeAsync(section.Body, inbox, shown ?? "", Math.Min(maxBytes, room), ct);
                 if (!taken.Ok) { first ??= taken.Error!.Code == PhotoErrors.TooLarge && room < maxBytes ? PhotoErrors.Of(PhotoErrors.InboxFull) : taken.Error; continue; }
@@ -117,7 +121,7 @@ public static class PhotoDoors
                 var saved = await scope.Run(upload, draft, ct);
                 if (File.Exists(tmp)) File.Delete(tmp);       // moved, or a duplicate: the temporary file is never kept
                 tmp = "";
-                if (saved.Ok) { stored++; if (!saved.Value.Duplicate) room -= draft.Bytes; } else first ??= saved.Error;
+                if (saved.Ok) stored++; else first ??= saved.Error;
             }
             if (!tokenSeen) return Answer(ctx, wantsJson, 0, PhotoErrors.Of(PhotoErrors.None));
             if (stored == 0 && first is null) first = PhotoErrors.Of(PhotoErrors.None);

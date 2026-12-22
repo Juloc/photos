@@ -168,6 +168,14 @@ public sealed class OriginalsTree(ITreeFs fs, TreeGate gate, OriginalsRoot place
         finally { await Gate.CloseAsync(file); }
     }
 
+    /// <summary>A read of a file that was moved earlier: null when it gives back the picture, else <c>missing</c> or <c>differs</c>. A drive that does not answer throws; that says nothing about the file.</summary>
+    public async Task<string?> CheckAsync(string root, string relative, long bytes, byte[] sha256, CancellationToken ct)
+    {
+        var full = OriginalPaths.Resolve(root, relative);
+        if (full is null || await Gate.RunAsync(() => fs.FileLength(full), ct) is not { } there) return "missing";
+        return there == bytes && (await HashAsync(full, ct)).SequenceEqual(sha256) ? null : "differs";
+    }
+
     /// <summary>Removes the temporary files of moves that were cut off (only names of ours).</summary>
     public async Task CleanAsync(string root, CancellationToken ct)
     {

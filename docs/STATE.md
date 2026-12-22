@@ -11,7 +11,7 @@ This repository starts on 22 December 2026 from the state of the app at that day
 - Albums, tags, captions, zip download and the first tools for an AI (step 3 without sharing and choosing). Members of an album are prepared in the data and in `visible_assets`, no service adds one; choosing several pictures, ordering by hand, search and caption/tag editing have no page yet.
 
 - The inbox before the originals tree (the drive may sleep, hang or be off), and an AI's delete that can be restored for 7 days.
-- The move from Google (`/import`): pictures with days, places, captions, favourites and albums from the zips of the export. Likely duplicates are recorded (`duplicate_pairs`), no page shows them yet. Tried with made-up zips only, not with a real export.
+- The move from Google (`/import`, started by an administrator for a person): pictures with days, places, captions, favourites and albums from the zips of the export. Likely duplicates are recorded (`duplicate_pairs`), no page shows them yet. Tried with made-up zips only, not with a real export.
 
 ## Next
 

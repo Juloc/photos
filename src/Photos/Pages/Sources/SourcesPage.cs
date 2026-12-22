@@ -9,16 +9,16 @@ namespace Photos.Sources;
 
 /// <summary>
 /// Bildquellen: the folders that are read in place, each with its state, counts and last read, and "read now". An administrator also adds and removes them. The page shows rows only; it never touches the drive.
-/// Above the folders, what waits for the storage drive, when something does. While a read goes on, its progress stands below (the base's panel, which asks for news by itself).
+/// Above the folders, where the originals lie (from the list of mounts, the folder is not touched), what waits for the storage drive, copies that are damaged or without a row, and the button that makes lost small pictures again. While a read goes on, its progress stands below (the base's panel, which asks for news by itself).
 /// </summary>
 [Page("/sources", PhotoPermissions.Read)]
 // a read that goes on adds the two reads of its progress run (the run and its events), for each source that is being read
 [Budget(Trips = 9)]
-public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs, TimeProvider clock) : Page
+public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs, TimeProvider clock, OriginalsRoot places, MountTable mounts) : Page
 {
     private IReadOnlyList<SourceRow> _rows = [];
     private readonly List<(SourceRow Row, StepJobView View, long Run)> _reading = [];
-    private InboxState _inbox = new(0, null, "ok");
+    private InboxState _inbox = new(0, null, "ok", null, 0, null, [], 0, 0, []);
     private bool _admin, _canWrite;
 
     public override async ValueTask Load(PageContext c)
@@ -39,13 +39,24 @@ public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs,
     {
         page.Title("sources.title");
         if (_admin) page.Action(new PostButton("/sources/add", "sources.add") { Kind = ButtonKind.Primary, Mini = false, IconName = Ic.Plus, Fields = [("do", "look")] });
-        if (_inbox.Waiting > 0) page.Add(new Card("sources.inbox", new Waiting(_inbox)));
+        // where the tree was last found; before it ever was, where it is looked for first
+        if (mounts.KindOf(_inbox.Root ?? places.MountPath) is var (network, type))
+            page.Add(new El(Tag.P, new Say(network ? "sources.originals_network" : "sources.originals_own", ("type", type))));
+        if (_inbox.Problems > 0) page.Add(new Card("sources.problems", new Problems(_inbox)));
+        if (_inbox.Waiting > 0 || _inbox.MovedAgain > 0) page.Add(new Card("sources.inbox", new Waiting(_inbox)));
+        if (_admin && _inbox.WithoutRow > 0)
+            page.Add(new Card("sources.orphans",
+                new El(Tag.P, new Say("sources.orphans_count", ("n", _inbox.WithoutRow.ToString(CultureInfo.InvariantCulture)))),
+                new Form("/sources/recover",
+                    new FormSelect("person", "sources.person", Form, [.. _inbox.People.Select(p => new Choice(p.Person.ToString(), "", Text: p.Name))]),
+                    new Button("sources.orphans_take", ButtonKind.Primary) { IconName = Ic.Plus })));
         if (_canWrite) page.Add(new Card("import.title",
             new El(Tag.P, new T("import.link_text")),
             new LinkButton("/import", "import.open", ButtonKind.Outline) { IconName = Ic.Download }));
         if (_rows.Count == 0)
         {
             page.Add(new EmptyState(Ic.Folder, "sources.empty", _admin ? "sources.empty_text" : "sources.empty_member"));
+            Rebuild(page);
             return;
         }
         var rows = _rows.Select(r => (IComponent)new ListRow(new Lead(Ic.Folder), new Name(r), new Line(r)) { Extra = [new More(r, _canWrite && (r.Mine || _admin), _admin)] });
@@ -58,6 +69,14 @@ public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs,
             page.Add(new El(Tag.H2, new Text(row.Folder)).Class("section-title"));
             page.Add(new JobPanel(view, "/api/photos/source-runs/" + run.ToString(CultureInfo.InvariantCulture)) { Now = clock.GetUtcNow() });
         }
+        Rebuild(page);
+    }
+
+    private void Rebuild(PageBody page)
+    {
+        if (_canWrite) page.Add(new Card("sources.rebuild",
+            new El(Tag.P, new T("sources.rebuild_text")),
+            new PostButton("/sources/rebuild", "sources.rebuild_do") { Kind = ButtonKind.Outline, Mini = false, IconName = Ic.Refresh }));
     }
 
     /// <summary>What waits in the inbox, since when, and why when the drive is the reason.</summary>
@@ -65,10 +84,26 @@ public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs,
     {
         public void Write(ref Html h)
         {
-            h.Open(Tag.P);
-            h.T("sources.inbox_count", ("n", inbox.Waiting.ToString(CultureInfo.InvariantCulture)), ("when", inbox.Since is { } since ? h.StampText(since) : ""));
-            h.Close(Tag.P);
-            if (inbox.Tree != "ok") Notice.Warn("sources.tree." + inbox.Tree).Write(ref h);
+            if (inbox.Waiting > 0)
+            {
+                h.Open(Tag.P);
+                h.T("sources.inbox_count", ("n", inbox.Waiting.ToString(CultureInfo.InvariantCulture)), ("when", inbox.Since is { } since ? h.StampText(since) : ""));
+                h.Close(Tag.P);
+                if (inbox.Tree != "ok") Notice.Warn("sources.tree." + inbox.Tree).Write(ref h);
+            }
+            if (inbox.MovedAgain > 0) { h.Open(Tag.P); h.T("sources.moved_again", ("n", inbox.MovedAgain.ToString(CultureInfo.InvariantCulture))); h.Close(Tag.P); }
+        }
+    }
+
+    /// <summary>Copies of the inbox that are missing or damaged: how many, since when, and their names.</summary>
+    private sealed class Problems(InboxState inbox) : IComponent
+    {
+        public void Write(ref Html h)
+        {
+            Notice.Warn(new SayAt("sources.problems_count", "when", inbox.ProblemSince ?? default, ("n", inbox.Problems.ToString(CultureInfo.InvariantCulture)))).Write(ref h);
+            h.Open(Tag.Ul);
+            foreach (var name in inbox.ProblemNames) { h.Open(Tag.Li); h.Text(name); h.Close(Tag.Li); }
+            h.Close(Tag.Ul);
         }
     }
 

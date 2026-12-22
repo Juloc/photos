@@ -106,4 +106,14 @@ internal sealed partial class SourceKit
         : [];
 
     public string[] InboxFiles() => Directory.Exists(Inbox.Folder) ? Directory.GetFiles(Inbox.Folder) : [];
+
+    /// <summary>The copies that are kept since a move are this much older.</summary>
+    public Task AgeCopiesAsync(string by) => Db.ExecuteAsync($"update assets set kept_since = kept_since - interval '{by}', checked_at = checked_at - interval '{by}' where kept_since is not null");
+
+    /// <summary>Four days later: the tree is read again and the copies go.</summary>
+    public async Task SecondReadsAsync()
+    {
+        await AgeCopiesAsync("4 days");
+        await Mover.PassAsync(default);
+    }
 }

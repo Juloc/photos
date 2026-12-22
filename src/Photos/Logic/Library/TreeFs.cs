@@ -50,7 +50,12 @@ public sealed class DiskTreeFs : ITreeFs
     public IReadOnlyList<string> Files(string folder) =>
         Directory.Exists(folder) ? [.. new DirectoryInfo(folder).EnumerateFiles().Select(f => f.Name)] : [];
 
-    public ISourceFile OpenRead(string path) => _read.OpenRead(path);
+    public ISourceFile OpenRead(string path)
+    {
+        // a file that is read back to be checked should come from the disk or the server, not from this machine's cache
+        using (var handle = File.OpenHandle(path)) DurableFiles.DropCache(handle);
+        return _read.OpenRead(path);
+    }
 
     public ITreeWriter CreateNew(string path) => new Writer(File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None));
 

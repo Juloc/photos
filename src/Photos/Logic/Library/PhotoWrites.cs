@@ -23,10 +23,10 @@ public static class PhotoWrites
         var (shownAt, fromFile) = ShownAt(d.TakenLocal ?? exported, FileTimes.Wall(d.FileTime, zone, now), now);
         for (var attempt = 0; ; attempt++)
         {
-            var existing = await tx.QueryAsync("select id, path is not null or inbox_since is not null from assets where sha256 = $1 for no key update", static r => (Id: r.GetGuid(0), Kept: r.GetBoolean(1)), ct, d.Sha256);
+            var existing = await tx.QueryAsync("select id, path is not null or inbox_since is not null from assets where sha256 = $1 for no key update", static r => (Id: r.GetGuid(0), OwnCopy: r.GetBoolean(1)), ct, d.Sha256);
             var duplicate = existing.Count == 1;
             var asset = duplicate ? existing[0].Id : Guid.CreateVersion7();
-            if (!duplicate || !existing[0].Kept)
+            if (!duplicate || !existing[0].OwnCopy)
             {
                 if (!duplicate && !await InsertAssetAsync(tx, asset, null, AssetFacts.Of(d), ct)) { if (attempt < 2) continue; throw new InvalidOperationException("The asset could not be stored."); }
                 await tx.ExecAsync("update assets set inbox_since = $2 where id = $1", ct, asset, now);
@@ -34,7 +34,7 @@ public static class PhotoWrites
                 // a move of many at once shares one job (the run that is waiting takes them all; the import asks once more at its end)
                 await jobs.QueueAsync(tx, InboxMover.JobKind, import is null ? "up-" + asset : "import-" + person.ToString("N"), null, null, ct);
             }
-            else if (File.Exists(d.TmpPath)) File.Delete(d.TmpPath);
+            else if (!d.KeepSource && File.Exists(d.TmpPath)) File.Delete(d.TmpPath);
             if (d.Derived) await tx.ExecAsync("update assets set derived_at = coalesce(derived_at, $2) where id = $1", ct, asset, now);
             var item = Guid.CreateVersion7();
             if (import is not null)

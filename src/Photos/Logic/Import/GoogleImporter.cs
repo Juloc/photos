@@ -24,7 +24,7 @@ internal sealed class SourceRandomRead(SourceAccess access, ISourceFile file, lo
 /// The move from Google (ARCHITECTURE "Import from Google Takeout"), one part at a time as the job "google" runs it, so a restart goes on where it was: <c>list</c> the entries of every zip, <c>read</c> the JSON files, <c>pair</c> them with their
 /// pictures, <c>take</c> the pictures one by one (unpacked into one temporary file, then the way of an upload), make the <c>albums</c>, count. Nothing below the sources root is written; no name of a zip is ever used as a path.
 /// </summary>
-public sealed class GoogleImporter(NpgsqlDataSource db, SourceAccess access, DerivedCache cache, Inbox inbox, Jobs jobs, JobRuns runs, Zones zones, TimeProvider clock, ILogger<GoogleImporter> log)
+public sealed class GoogleImporter(NpgsqlDataSource db, SourceAccess access, DerivedCache cache, Inbox inbox, InboxKeeper keeper, Jobs jobs, JobRuns runs, Zones zones, TimeProvider clock, ILogger<GoogleImporter> log)
 {
     public const string JobKind = "google", RunKind = "photos.google";
     public const int MaxZips = 500, MaxEntries = 500_000;
@@ -332,8 +332,14 @@ public sealed class GoogleImporter(NpgsqlDataSource db, SourceAccess access, Der
             var sidecar = entry.JsonZip is null ? null : await SidecarAsync(import, entry.JsonZip, entry.JsonN!.Value, ct);
             if (sidecar?.Trashed == true) { await MarkAsync(import, entry, "skipped", null, ct); continue; }
             if (!entry.Item.Readable || entry.Item.Size == 0 || entry.Item.Size > max) { await MarkAsync(import, entry, "failed", null, ct); continue; }
-            var waiting = (await db.QueryAsync("select coalesce(sum(bytes), 0)::bigint from assets where inbox_since is not null", static r => r.GetInt64(0), ct))[0];
-            if (inbox.Room(waiting, limit) < entry.Item.Size) throw new Pause("room");
+            InboxKeeper.Room room;
+            await using (var tx = await SqlTx.BeginAsync(db, ct))
+            {
+                room = await keeper.MakeRoomAsync(tx, entry.Item.Size, limit, ct);
+                await tx.CommitAsync(ct);
+            }
+            keeper.Delete(room);
+            if (room.Bytes < entry.Item.Size) throw new Pause("room");
             await TakeOneAsync(import, entry, sidecar, await zips.GetAsync(entry.Zip, ct), max, ct);
             if (++done % 20 == 0) await ProgressAsync(import, ct);
         }

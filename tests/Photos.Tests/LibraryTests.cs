@@ -105,7 +105,7 @@ public partial class LibraryTests
         // one file on disk, in the tree, once the move has run
         await kit.SettleAsync();
         Assert.Single(Pictures(kit));
-        Assert.Empty(Directory.GetFiles(kit.App.Services.GetRequiredService<Inbox>().Folder));
+        Assert.Single(Directory.GetFiles(kit.App.Services.GetRequiredService<Inbox>().Folder));       // the copy stays until the tree was read again
     }
 
     [Fact]

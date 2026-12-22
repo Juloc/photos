@@ -12,7 +12,7 @@ public sealed class DiskSpace : IDiskSpace
 }
 
 /// <summary>
-/// The inbox of the data folder (decision 11): a new picture lies here as <c>inbox/&lt;asset id&gt;.&lt;ext&gt;</c> until a job has put it into the originals tree. The name is the asset's id, not its hash, so that removing one asset can never
+/// The inbox of the data folder (decision 11): a new picture lies here as <c>inbox/&lt;asset id&gt;.&lt;ext&gt;</c> until a job has put it into the originals tree and a later read of the tree has passed (<see cref="InboxKeeper"/>). The name is the asset's id, not its hash, so that removing one asset can never
 /// take the copy of another one of the same bytes. New bytes come in through <c>.tmp</c> inside it (the same disk, so the last step is an atomic rename).
 /// </summary>
 public sealed class Inbox(string dataFolder, IDiskSpace disk)
@@ -36,12 +36,15 @@ public sealed class Inbox(string dataFolder, IDiskSpace disk)
 
     public string PathOf(Guid asset, string mediaType) => Path.Combine(Folder, $"{asset:N}.{OriginalPaths.Extension(mediaType)}");
 
-    /// <summary>How many more bytes the inbox takes: what is left of its limit, and never so much that less than <see cref="KeepFree"/> stays free on the disk.</summary>
-    public long Room(long waiting, long limit)
+    /// <summary>The free bytes of the data disk.</summary>
+    public long FreeOnDisk()
     {
         Ensure();
-        return Math.Max(0, Math.Min(limit - waiting, disk.Free(Folder) - KeepFree));
+        return disk.Free(Folder);
     }
+
+    /// <summary>The copy of this asset whatever its type, or null.</summary>
+    public string? Find(Guid asset) => Directory.Exists(Folder) ? Directory.EnumerateFiles(Folder, $"{asset:N}.*").FirstOrDefault() : null;
 
     /// <summary>Gives a finished temporary file its name in the inbox, so that it stays also after a power cut.</summary>
     public void Take(string tmp, Guid asset, string mediaType)

@@ -51,6 +51,27 @@ internal sealed class AppKit : IAsyncDisposable
         await using (var source = NpgsqlDataSource.Create(admin)) await using (var cmd = source.CreateCommand($"create schema {kit._schema}")) await cmd.ExecuteNonQueryAsync();
         var connection = new NpgsqlConnectionStringBuilder(admin) { SearchPath = kit._schema, MaxPoolSize = 20, ConnectionIdleLifetime = 15 }.ConnectionString;
         kit._data = NpgsqlDataSource.Create(connection);
+        (kit._connection, kit._configure, kit._background) = (connection, configure, background);
+        await kit.RunAsync();
+        return kit;
+    }
+
+    private string _connection = "";
+    private Action<WebApplicationBuilder>? _configure;
+    private bool _background;
+
+    /// <summary>The app stops and starts again over the same database and data folder, as after an update or a power cut.</summary>
+    public async Task RestartAsync()
+    {
+        Client.Dispose();
+        await App.StopAsync();
+        await App.DisposeAsync();
+        await RunAsync();
+    }
+
+    private async Task RunAsync()
+    {
+        var (kit, connection, configure, background) = (this, _connection, _configure, _background);
         kit.App = PhotosHost.Build([], b =>
         {
             b.Configuration["BASE_DB"] = connection;
@@ -68,7 +89,6 @@ internal sealed class AppKit : IAsyncDisposable
         });
         await PhotosHost.StartAsync(kit.App);
         kit.Client = kit.App.GetTestClient();
-        return kit;
     }
 
     /// <summary>Takes the listed hosted services out of the registrations at the moment the container is made, after the app has registered everything (so the app's own Build need not know).</summary>

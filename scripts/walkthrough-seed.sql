@@ -97,13 +97,17 @@ join library_items li on li.id between ('00000000-0000-7000-8002-' || lpad(to_he
 
 -- The inbox (decision 11): two pictures of the first person that wait for a storage drive that did not answer (rows only, no file behind them).
 update assets set path = null, inbox_since = now() - interval '3 hours' where id in ('00000000-0000-7000-8001-000000000001', '00000000-0000-7000-8001-000000000002');
-insert into originals_tree (id, state, failures, next_try, since) values (1, 'unreachable', 3, now() + interval '1 day', now() - interval '3 hours');
+insert into originals_tree (id, state, failures, next_try, since, root) values (1, 'unreachable', 3, now() + interval '1 day', now() - interval '3 hours', '/originals');
 
 -- A finished move from Google of the first person, with numbers in words and two files that could not be read; the folder "Takeout" is among the folders to choose (made-up names).
 update source_root set folders = array_append(folders, 'Takeout');
 insert into imports (person, folder, state, phase, generation, started, ended, added, present, albums, without_json, failed, unsupported, unsupported_kinds)
 select id, 'Takeout', 'done', 'albums', 1, now() - interval '2 hours', now() - interval '1 hour', 4812, 230, 17, 36, 2, 164, 'heic:120,mp4:44' from users order by created_at limit 1;
-insert into import_claims (folder, person) select 'Takeout', id from users order by created_at limit 1;
 insert into import_entries (person, zip, n, folder, name, kind, size, packed, crc, method, header_at, readable, state)
 select u.id, 'takeout-001.zip', t.n, 'Takeout/Google Photos/Photos from 2019', t.name, 'picture', 1, 1, 0, 0, 0, false, 'failed'
 from (select id from users order by created_at limit 1) as u, (values (1, 'IMG_0001.jpg'), (2, 'a-very-long-file-name-of-a-picture-that-has-to-wrap-on-a-phone-screen.jpg')) as t(n, name);
+
+-- A picture whose copy on the server is damaged, one that had to be moved again, and copies without an entry (rows only, no file behind them).
+update assets set copy_problem_since = now() - interval '2 hours', copy_problem_told = true where id = '00000000-0000-7000-8001-000000000002';
+insert into tree_rereads (asset, path, found, at) values ('00000000-0000-7000-8001-000000000004', 'undated/walk4.jpg', 'differs', now() - interval '1 day');
+insert into inbox_orphans (asset, bytes, written, seen) select ('00000000-0000-7000-8009-' || lpad(to_hex(n), 12, '0'))::uuid, 1000, now() - interval '1 day', now() - interval '1 day' from generate_series(1, 7) as n;

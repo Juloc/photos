@@ -8,6 +8,9 @@ public sealed record PhotoDraft(string TmpPath, byte[] Sha256, long Bytes, strin
 
     /// <summary>The tile and the viewer copy were made from the temporary file.</summary>
     public bool Derived { get; init; }
+
+    /// <summary>The file stays when the picture was there already (a copy without a row that is taken back: it is not thrown away on the word of a row).</summary>
+    public bool KeepSource { get; init; }
 }
 
 /// <summary>The facts an asset row holds of a picture, from an upload or from a file of a folder.</summary>
@@ -54,6 +57,9 @@ public sealed record OpenedPhoto(Guid Asset, string? Path, string MediaType, byt
 
     /// <summary>The original waits in the inbox of the data folder.</summary>
     public bool InInbox { get; init; }
+
+    /// <summary>The original is in the tree and the inbox copy is still there.</summary>
+    public bool Kept { get; init; }
 
     /// <summary>The marker of the originals tree, null while there is none.</summary>
     public string? TreeMarker { get; init; }

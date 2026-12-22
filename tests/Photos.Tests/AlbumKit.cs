@@ -79,6 +79,22 @@ internal static partial class AlbumKit
         return (ok, result.GetProperty("content")[0].GetProperty("text").GetString()!);
     }
 
+    /// <summary>A tool call that may be refused before it runs (no permission: an error of the protocol, not of the tool).</summary>
+    public static async Task<(bool Ok, string Text)> TryToolAsync(SourceKit s, string token, string tool, object arguments)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/mcp/v1")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = tool, arguments } }), Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await s.Kit.Client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        if (response.StatusCode != HttpStatusCode.OK) return (false, body);
+        using var doc = JsonDocument.Parse(body);
+        if (!doc.RootElement.TryGetProperty("result", out var result)) return (false, body);
+        return (!(result.TryGetProperty("isError", out var error) && error.GetBoolean()), body);
+    }
+
     public static async Task<Dictionary<string, byte[]>> ZipAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
