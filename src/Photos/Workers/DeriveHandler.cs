@@ -15,9 +15,10 @@ public sealed class DeriveHandler(NpgsqlDataSource db, OriginalsRoot root, Deriv
     public async Task RunAsync(JobContext job, CancellationToken ct)
     {
         if (!Guid.TryParse(job.Key, out var asset)) return;
-        var rows = await db.QueryAsync("select path, sha256 from assets where id = $1", static r => (Path: r.GetString(0), Sha: r.GetFieldValue<byte[]>(1)), ct, asset);
+        var rows = await db.QueryAsync("select path, sha256 from assets where id = $1", static r => (Path: r.IsDBNull(0) ? null : r.GetString(0), Sha: r.GetFieldValue<byte[]>(1)), ct, asset);
         if (rows.Count == 0) return;                      // the asset was purged meanwhile
         var row = rows[0];
+        if (row.Path is null) return;                     // a picture of a folder: the job that reads the folder makes its small pictures, nothing else reads the drive
         var full = OriginalPaths.Resolve(root.Path, row.Path);
         if (full is null || !File.Exists(full)) { log.LogWarning("The original of asset {Asset} is missing.", asset); return; }
         string? editJson = null;

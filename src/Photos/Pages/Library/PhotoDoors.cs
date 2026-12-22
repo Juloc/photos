@@ -53,7 +53,7 @@ public static class PhotoDoors
             if (!Guid.TryParse(asset, out var id)) return Error.NotFound();
             var found = await scope.Run(ctx.RequestServices.GetRequiredService<OpenPhoto>(), id, ctx.RequestAborted);
             if (!found.Ok) return found.Error!;
-            var full = OriginalPaths.Resolve(ctx.RequestServices.GetRequiredService<OriginalsRoot>().Path, found.Value.Path);
+            var full = OriginalPaths.Resolve(ctx.RequestServices.GetRequiredService<OriginalsRoot>().Path, found.Value.Path);      // null for a picture of a folder
             if (full is null || !File.Exists(full)) return Error.NotFound();
             var type = FileKinds.IsImage(found.Value.MediaType) ? found.Value.MediaType : FileKinds.Binary;
             var name = string.IsNullOrWhiteSpace(found.Value.FileName) ? Path.GetFileName(full) : found.Value.FileName;
