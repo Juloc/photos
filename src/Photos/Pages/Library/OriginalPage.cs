@@ -22,30 +22,16 @@ public sealed class OriginalPage(OpenPhoto open, OriginalsRoot root, SourceAcces
         if (!found.Ok) { c.Fail(found.Error!); return; }
         _photo = found.Value;
         var type = FileKinds.IsImage(_photo.MediaType) ? _photo.MediaType : FileKinds.Binary;
-        if (_photo.Path is { } path)
+        var original = await Originals.OpenAsync(_photo, root, access, c.Ct);
+        if (original.Content is { } content)
         {
-            var full = OriginalPaths.Resolve(root.Path, path);
-            if (full is null || !System.IO.File.Exists(full)) { c.Fail(Error.NotFound()); return; }
-            var name = string.IsNullOrWhiteSpace(_photo.FileName) ? Path.GetFileName(full) : _photo.FileName;
-            c.File(FileAnswer.Stream(new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true), type, name));
+            var name = !string.IsNullOrWhiteSpace(_photo.FileName) ? _photo.FileName : Path.GetFileName(_photo.Path ?? _photo.Places[0].Path);
+            c.File(FileAnswer.Stream(content, type, name, original.Length));
             return;
         }
-        _problem = "photos.original_missing";
-        foreach (var place in _photo.Places)
-        {
-            OpenedSource opened;
-            try { opened = await access.OpenAsync(place.Folder, place.Path, c.Ct); }
-            catch (SourceUnreachableException) { opened = new(OpenState.Unreachable); }
-            if (opened.State == OpenState.Ok && opened.Bytes == place.Bytes && opened.Modified == place.Modified)
-            {
-                var name = string.IsNullOrWhiteSpace(_photo.FileName) ? Path.GetFileName(place.Path) : _photo.FileName;
-                c.File(FileAnswer.Stream(access.Read(opened.File!, opened.Bytes), type, name, opened.Bytes));
-                return;
-            }
-            if (opened.File is not null) await access.CloseAsync(opened.File);       // another file under the old name
-            if (opened.State == OpenState.Unreachable) _problem = "photos.drive_unreachable";
-        }
-        c.Respond(_problem == "photos.drive_unreachable" ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status404NotFound);
+        if (_photo.Path is not null) { c.Fail(Error.NotFound()); return; }
+        _problem = original.Unreachable ? "photos.drive_unreachable" : "photos.original_missing";
+        c.Respond(original.Unreachable ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status404NotFound);
     }
 
     public override void Define(PageBody page)
