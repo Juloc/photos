@@ -45,6 +45,8 @@ public static class PhotoWrites
                     on conflict (person, asset) do nothing returning id
                     """, static r => r.GetGuid(0), ct, item, person, asset, d.FileName, shownAt, now, fromFile, import.Caption, import.Favourite, exported, import.Latitude, import.Longitude);
                 if (added.Count == 1) return new UploadedPhoto(asset, item, false);
+                // a picture of a folder has its own copy by now: its row no longer goes when the folder goes (nothing else of the row changes)
+                await tx.ExecAsync("update library_items set source = 'import' where person = $1 and asset = $2 and source = 'folder' and hidden_at is null", ct, person, asset);
                 var had = await tx.QueryAsync("select id from library_items where person = $1 and asset = $2", static r => r.GetGuid(0), ct, person, asset);
                 return new UploadedPhoto(asset, had[0], true);
             }

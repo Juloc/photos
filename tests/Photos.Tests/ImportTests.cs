@@ -178,6 +178,27 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task A_picture_of_a_folder_gets_its_own_copy_and_stays_when_the_folder_goes()
+    {
+        await using var s = await StartAsync();
+        var me = s.Member;
+        var bytes = SourceKit.Png(22);
+        s.Put("Pictures/old.png", bytes);
+        var source = await s.AddAsync("Pictures", me.Id);
+        await s.Post($"/sources/{source}/read", s.Admin.Token);
+        await s.SettleAsync();
+        var picture = await s.AssetAt(source, "old.png");
+        s.Put("Export/a.zip", new ZipMaker().Add(Photos2019 + "old.png", bytes).Build());
+        await MoveAsync(s, me);
+        Assert.Equal("done added=0 present=1 albums=0 nojson=1 failed=0 unsupported=", await Numbers(s, me.Id));
+
+        await s.Post($"/sources/{source}/remove", s.Admin.Token);
+        await s.SettleAsync();
+        Assert.Equal(bytes, await (await s.Get($"/p/{picture}/original", me.Token)).Content.ReadAsByteArrayAsync());
+        Assert.Single(s.TreeFiles());
+    }
+
+    [Fact]
     public async Task Another_person_sees_no_move_no_picture_no_album_and_cannot_choose_the_folder()
     {
         await using var s = await StartAsync();
