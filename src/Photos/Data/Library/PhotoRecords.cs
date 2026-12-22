@@ -29,9 +29,16 @@ public sealed record Neighbour(Guid Asset, bool Derived);
 public sealed record ViewerData(Guid Asset, DateTime ShownAt, bool DayKnown, bool Favourite, bool Derived, string FileName, string MediaType, long Bytes, int? Width, int? Height,
     double? Lat, double? Lon, string? Camera, string? Lens, int PositionInDay, int CountInDay, IReadOnlyList<Neighbour> Newer, IReadOnlyList<Neighbour> Older, string? Folder, bool HasOriginal)
 {
+    public string Caption { get; init; } = "";
+    public IReadOnlyList<string> Tags { get; init; } = [];
+    public IReadOnlyList<ViewerAlbum> Albums { get; init; } = [];
+
     /// <summary>No day taken: the day shown is the time of the file.</summary>
     public bool DayFromFile { get; init; }
 }
+
+/// <summary>An album that holds the picture of the viewer: <see cref="Mine"/> may be changed, <see cref="Cover"/> says the picture is its chosen cover.</summary>
+public sealed record ViewerAlbum(Guid Id, string Title, bool Mine, bool Cover);
 
 /// <summary>One photo in the bin: when it went in (it is removed 30 days later). One of a folder is then only hidden: the file stays.</summary>
 public sealed record BinRow(Guid Asset, DateTimeOffset DeletedAt, bool Derived, bool FromFolder);
@@ -41,6 +48,9 @@ public sealed record OpenedPhoto(Guid Asset, string? Path, string MediaType, byt
 {
     /// <summary>For a picture without a path in the tree: where the person's own sources have it now.</summary>
     public IReadOnlyList<SourcePlace> Places { get; init; } = [];
+
+    /// <summary>Where the picture stands in the timeline of the person whose row it is.</summary>
+    public DateTime ShownAt { get; init; }
 }
 
 /// <summary>A file of a source folder as it was read: its path below the folder, its size and its last write time (ticks).</summary>
