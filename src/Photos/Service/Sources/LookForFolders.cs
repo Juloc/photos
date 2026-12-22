@@ -13,11 +13,7 @@ public sealed class LookForFolders(JobRuns runs, Jobs jobs) : Service<None, None
 
     protected override async ValueTask<Result<None>> Run(Call<None> c)
     {
-        var busy = await c.Tx.QueryAsync("select 1 from source_root r where r.id = 1 and r.state = 'looking' and exists (select 1 from jobs j where j.kind = 'folders' and j.state in ('waiting', 'running'))", static r => true, c.Ct);
-        if (busy.Count > 0) return new None();
-        var run = await runs.StartAsync("photos.folders", "Fotos", [new(SourceFoldersHandler.Step)], null, c.UserId.ToString(), c.Ct);
-        await c.Tx.ExecAsync("insert into source_root (id, state, run_id) values (1, 'looking', $1) on conflict (id) do update set state = 'looking', run_id = $1", c.Ct, run);
-        await jobs.QueueAsync(c.Tx, SourceFoldersHandler.JobKind, "look", null, null, c.Ct);
+        await SourceWrites.LookAsync(c.Tx, c.UserId, runs, jobs, c.Ct);
         return new None();
     }
 }

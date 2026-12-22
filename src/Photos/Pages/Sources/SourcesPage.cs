@@ -40,6 +40,9 @@ public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs,
         page.Title("sources.title");
         if (_admin) page.Action(new PostButton("/sources/add", "sources.add") { Kind = ButtonKind.Primary, Mini = false, IconName = Ic.Plus, Fields = [("do", "look")] });
         if (_inbox.Waiting > 0) page.Add(new Card("sources.inbox", new Waiting(_inbox)));
+        if (_canWrite) page.Add(new Card("import.title",
+            new El(Tag.P, new T("import.link_text")),
+            new LinkButton("/import", "import.open", ButtonKind.Outline) { IconName = Ic.Download }));
         if (_rows.Count == 0)
         {
             page.Add(new EmptyState(Ic.Folder, "sources.empty", _admin ? "sources.empty_text" : "sources.empty_member"));
@@ -106,8 +109,7 @@ public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs,
             if (r.Unsupported > 0)
             {
                 Dot(ref h);
-                // "heic:120,mp4:40" as "120 heic, 40 mp4"
-                var kinds = string.Join(", ", r.UnsupportedKinds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(k => k.Split(':')).Where(k => k.Length == 2 && k[0].Length > 0).Select(k => k[1] + " " + k[0].ToUpperInvariant()));
+                var kinds = SourceKinds.Words(r.UnsupportedKinds);
                 if (kinds.Length > 0) h.T("sources.unsupported_kinds", ("n", r.Unsupported.ToString(CultureInfo.InvariantCulture)), ("kinds", kinds));
                 else h.T("sources.unsupported", ("n", r.Unsupported));
             }

@@ -48,3 +48,6 @@ delete_forever = Takes photos out of the bin for good. They are removed after 7 
 delete_forever.photos = The ids of the photos (at most 200).
 undo_change = Undoes one change that an AI made, by the id the change answered.
 undo_change.id = The id a change answered.
+read_import = Reads how the move from Google Photos stands: state (running, waiting, done, failed), why it waits or failed, the numbers (new, already there, albums, not supported kinds, without JSON, failed), and the folders that can be chosen. Never a picture.
+start_import = Starts moving a Google Photos export from the zip files of a folder into the person's own library, as a background job; again after it ended it takes only what is new. It returns false when it runs already.
+start_import.folder = The folder with the zip files, one of the folders read_import names.

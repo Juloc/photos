@@ -35,7 +35,7 @@ Every page is looked at at 375, 1280 and 2560 px, light and dark.
 1. Current base, core 1 (upload, timeline, viewer, favourites, bin). Done.
 2. Read folders in place, the sources page, the start page and the viewer in their new form.
 3. Albums, choosing, sharing, download as zip, first tools for the AI.
-4. Import of the Google export, duplicates, videos and HEIC.
+4. Import of the Google export (done: pictures, days, places, albums; duplicates recorded), a page for duplicates, videos and HEIC.
 5. Android app for the backup only.
 6. Memories, search with text in pictures, widgets, family library, the rest of the tools.
 7. Faces and content search with local models, map, editing, further ideas.

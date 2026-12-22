@@ -23,7 +23,7 @@ public sealed class SearchPhotos : Service<SearchQuery, SearchHits>
 
     public override ServiceInfo Info => new(Op.Read, PhotoPermissions.Read);
 
-    internal const string DayFrom = "case when a.taken_local is not null then 'taken' when li.day_from_file then 'file' else 'added' end";
+    internal const string DayFrom = "case when a.taken_local is not null or li.import_taken is not null then 'taken' when li.day_from_file then 'file' else 'added' end";
 
     /// <summary>The names of the albums the person $1 sees that hold the row <c>li</c>.</summary>
     internal const string AlbumsOf = "array(select al.title from album_items ai join albums al on al.id = ai.album where ai.item = li.id and (al.owner = $1 or exists (select 1 from album_members m where m.album = al.id and m.person = $1)) order by lower(al.title))";

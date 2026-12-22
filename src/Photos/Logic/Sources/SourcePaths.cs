@@ -47,3 +47,11 @@ public static class SourcePaths
         return ending.All(char.IsAsciiLetterOrDigit) ? ending : "";
     }
 }
+
+/// <summary>The count of kinds that are not supported yet, as the rows keep it ("heic:120,mp4:40").</summary>
+public static class SourceKinds
+{
+    /// <summary>"120 HEIC, 40 MP4".</summary>
+    public static string Words(string kinds) =>
+        string.Join(", ", kinds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(k => k.Split(':')).Where(k => k.Length == 2 && k[0].Length > 0).Select(k => k[1] + " " + k[0].ToUpperInvariant()));
+}

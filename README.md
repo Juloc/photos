@@ -6,6 +6,7 @@ Fotos is your family's own photo library, on your own server: upload photos in t
 
 - **Upload from any browser.** Choose several photos at once (JPEG, PNG, GIF or WebP). The same picture uploaded twice is stored once. Uploading works while your storage drive sleeps, is off or hangs: the photos are safe on the server, can be seen at once, and move to the drive when it answers.
 - **The folders you already have.** Point Fotos at folders on your storage drive: their pictures show up in one person's library without being copied, and Fotos never writes, renames or deletes anything there. Press "Read now" to take in what is new. A renamed or moved file keeps its favourite mark, deleting in Fotos only hides a picture, and a sleeping or missing drive never counts as deleted pictures. For now JPEG, PNG, GIF and WebP; other files are counted.
+- **Move over from Google Photos.** Put the zip files of your export into a folder on your storage drive and choose it: pictures, days, places, descriptions, favourites and albums come into your library. Running it again takes only what is new. Videos and HEIC pictures are not shown yet; they stay in the zips.
 - **A timeline by day.** The newest photos first, a heading for every month, loaded in pages. The small pictures are made in the background; until a photo has its picture, a calm placeholder stands in its place.
 - **Albums.** Make albums, put photos in from the viewer, pick a cover, and download an album as a zip with the originals. The photos stay in the library when an album goes. Sharing albums comes later.
 - **A viewer with the facts.** The day and time it was taken (for a picture without one: the time of its file, and it says so), its albums, tags and caption, the place as coordinates, the camera and the size, and the name of the file. Step to the newer or the older photo.
@@ -14,7 +15,7 @@ Fotos is your family's own photo library, on your own server: upload photos in t
 - **Readable on disk.** What you upload lies in a plain folder tree (`2026/12/2026-12-09_15-42-07_ab12cd34.jpg`) that makes sense without the app, and are never changed.
 - **Use it like an app.** Install it on the home screen of your phone; it follows your light or dark setting and speaks German and English.
 
-Sharing, choosing several photos at once, search on the pages, import and a map come in later versions.
+Sharing, choosing several photos at once, search on the pages, videos, HEIC and a map come in later versions.
 
 ## Install
 

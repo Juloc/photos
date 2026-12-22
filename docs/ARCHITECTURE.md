@@ -50,7 +50,7 @@ OPS-01 is a guide: the second mount `/originals` is decision 1 in `docs/DECISION
 - `share_rules`: owner, when (album, later a person), then (add to album, share with partner).
 - `family_library`: the shared family library as a special album that every member of the family group may fill and see.
 - `devices`: person, name, key hash (the device door, SEC-07), last backup. `uploads`: resumable parts (base part).
-- `imports`: kind (google, folder), state, counts, errors. `tags`, `asset_tags`. `memories`: made each night (on this day, special days, year in review).
+- `imports` (one move from Google per person: folder, state, phase, counts), with its working lists, claims, seen entries and albums (see "Import from Google Takeout"); `duplicate_pairs`. `tags`, `asset_tags`. `memories`: made each night (on this day, special days, year in review).
 
 ## Who sees a photo
 
@@ -66,7 +66,15 @@ One SQL view `visible_assets(person)`: own library, plus albums the person is a 
 
 ## Import from Google Takeout
 
-The person puts the zips of the export into `/originals/_import/`, so a large library never goes through a browser. The import job reads the entries straight from the zips (count, size and paths limited), reads each picture's JSON beside it (`photoTakenTime`, `geoData`, `description`), takes the folder names of albums as albums, skips "Photos from yyyy" as an album, hashes every file (duplicates are skipped), moves the file into the tree and writes the rows. Runs in the job queue at low priority, can stop and go on; a page shows the progress and the files it could not read.
+"Umzug von Google" (`/import`): the person puts the zips of the export into one folder on the storage drive, mounted below `/sources` (read only, through the gate of the folders read in place), chooses it from the list of the last look and starts; the pictures go into their own library. A folder somebody has moved over is theirs (`import_claims`); a folder that fills another person's library cannot be chosen.
+
+- **Read in place:** each zip's central directory is read at its end with zip64 (`ZipReader`, own code), then single entries; nothing is unpacked but the one picture being taken over, into one temporary file in the inbox. Limits: 200,000 entries and 64 MiB of directory per zip, 500,000 entries per move, compressed entries that together fit the file, no entry packed more than 200 times (above 1 MiB), stated size and CRC must be true, a JSON at most 256 KiB, a picture at most `photos.max_mb`. A name of a zip is only text: it is never used as a path, and one that tries to leave is passed over.
+- **The job `google`**, in parts of up to 20 s that go on after a restart: `list` the entries of every zip into `import_entries`, `read` the JSON files, `pair` them with the pictures, `take` the pictures, make the `albums` and count. Without room in the inbox or without the drive it waits (growing pauses, up to an hour).
+- **Pairing** (`TakeoutNames`, pure): `name.jpg.json`, `name.jpg.supplemental-metadata.json` and its cut forms, cut-off names (by their beginning, else by the title inside), `(1)` before or after the ending, `-edited` / `-bearbeitet` take the JSON of the picture they came from; a pair split over two zips is one folder.
+- **What a JSON gives:** the day (`photoTakenTime`, in the person's zone), the place (`geoData`, not 0/0), the description as caption, the favourite mark, "in Google's bin" (not taken). The day and place in the picture itself win. They are kept on the person's own row (`library_items.import_taken`, `lat`, `lon`), not on the asset, so what one person's export says is not shown to another who has the same bytes.
+- **Albums:** a folder with a file of its own facts (title) is an album of the person; "Photos from 2019" and "Fotos von 2019" are none. A picture in a year folder and an album is one picture. An album the person deleted is not made again, and a picture they took out is not put back.
+- **Only linked, never changed:** a picture whose bytes are there already keeps its rows as they are. `import_seen` remembers what was taken (folder, name, size, CRC), so running it again reads nothing twice; kinds not supported yet (HEIC, video) are counted by ending and taken by a later run.
+- **Likely duplicates** (same second, same camera, other bytes, alike as 8 x 8 grey pictures) are only recorded in `duplicate_pairs` for a later page; nothing is merged or removed.
 
 ## Pages (server-written, base components)
 

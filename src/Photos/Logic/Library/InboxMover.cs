@@ -26,18 +26,21 @@ public sealed class InboxMover(NpgsqlDataSource db, OriginalsTree tree, Inbox in
     /// <summary>One part of the work; true when more is left to do now.</summary>
     public async Task<bool> PassAsync(CancellationToken ct)
     {
-        await CleanInboxAsync(ct);
-        var waiting = await db.QueryAsync("select id, bytes, sha256, media_type, taken_local from assets where inbox_since is not null order by inbox_tries, inbox_since, id limit $1",
-            static r => new Waiting(r.GetGuid(0), r.GetInt64(1), r.GetFieldValue<byte[]>(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetDateTime(4)), ct, Most);
-        var deletes = await db.QueryAsync("select path, bytes from tree_deletes order by added, path limit $1", static r => (Path: r.GetString(0), Bytes: r.GetInt64(1)), ct, Most);
         var state = (await db.QueryAsync("select marker, failures, next_try from originals_tree where id = 1",
             static r => new State(r.IsDBNull(0) ? null : r.GetString(0), r.GetInt32(1), r.IsDBNull(2) ? null : r.GetFieldValue<DateTimeOffset>(2)), ct)).FirstOrDefault() ?? new State(null, 0, null);
+        if (state.NextTry is { } next && next > clock.GetUtcNow()) return false;       // a try is queued for then; nothing is looked at before
+        await CleanInboxAsync(ct);
+        var waiting = await db.QueryAsync("""
+            select a.id, a.bytes, a.sha256, a.media_type, coalesce(a.taken_local, (select li.import_taken from library_items li where li.asset = a.id and li.import_taken is not null order by li.added_at limit 1))
+            from assets a where a.inbox_since is not null order by a.inbox_tries, a.inbox_since, a.id limit $1
+            """,
+            static r => new Waiting(r.GetGuid(0), r.GetInt64(1), r.GetFieldValue<byte[]>(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetDateTime(4)), ct, Most);
+        var deletes = await db.QueryAsync("select path, bytes from tree_deletes order by added, path limit $1", static r => (Path: r.GetString(0), Bytes: r.GetInt64(1)), ct, Most);
         if (waiting.Count == 0 && deletes.Count == 0)
         {
             await db.ExecAsync("update originals_tree set state = 'ok', failures = 0, next_try = null, since = null where id = 1 and state <> 'ok'", ct);
             return false;
         }
-        if (state.NextTry is { } next && next > clock.GetUtcNow()) return false;       // a try is queued for then; the drive is not asked before
 
         try
         {

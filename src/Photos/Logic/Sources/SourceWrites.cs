@@ -48,6 +48,16 @@ public static class SourceWrites
         return await StartReadAsync(tx, source, run, approveMissing, jobs, ct);
     }
 
+    /// <summary>Asks for a look at the folders below the sources root (a job does it); nothing when one is under way.</summary>
+    public static async ValueTask LookAsync(SqlTx tx, Guid person, JobRuns runs, Jobs jobs, CancellationToken ct)
+    {
+        var busy = await tx.QueryAsync("select 1 from source_root r where r.id = 1 and r.state = 'looking' and exists (select 1 from jobs j where j.kind = 'folders' and j.state in ('waiting', 'running'))", static r => true, ct);
+        if (busy.Count > 0) return;
+        var run = await runs.StartAsync("photos.folders", "Fotos", [new(SourceFoldersHandler.Step)], null, person.ToString(), ct);
+        await tx.ExecAsync("insert into source_root (id, state, run_id) values (1, 'looking', $1) on conflict (id) do update set state = 'looking', run_id = $1", ct, run);
+        await jobs.QueueAsync(tx, SourceFoldersHandler.JobKind, "look", null, null, ct);
+    }
+
     /// <summary>
     /// Takes a source away: its pictures leave the library of its person, nothing on the drive is touched. A picture that the person also uploaded, or that another of their sources holds, stays; a picture they had hidden goes with the source.
     /// The assets nobody holds any more go with the purge, with their small pictures (and, for one that somebody uploaded once, its file in the originals tree).

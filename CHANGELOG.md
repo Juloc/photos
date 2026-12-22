@@ -16,4 +16,6 @@ Versions follow SemVer. The version stands in `Directory.Build.props`.
 - Tools for an AI: search and read photos and albums, make, rename, fill and delete albums, favourites, tags, captions, bin and delete for good. Most changes can be undone.
 - Uploads no longer wait for the storage drive: a photo is stored on the server first, usable at once, and moved into your folder tree when the drive answers (checked by size and hash). "Picture sources" shows what waits. A limit (Settings, Fotos; 20 GB at first) and 5 GB of free room stop uploads before the server's disk is full.
 - A "delete for good" made by an AI can be restored for 7 days.
+- "Move from Google": put the zip files of a Google Photos export into a folder on your storage drive, choose it, and your pictures come into your library with their days, places, descriptions, favourites and albums. Nothing is unpacked or written there; running it again takes only what is new. Videos and HEIC pictures are counted and stay in the zips for later.
+- Two more tools for an AI: read how the move stands and start it.
 

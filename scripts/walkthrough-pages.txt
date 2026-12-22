@@ -23,6 +23,8 @@
 # folders read in place: the sources with their states, adding one, the question before one is removed, a photo of a folder, one whose original is missing, and the plain pages of an original that cannot be read
 /sources
 /sources/add
+# the move from Google: the guide, the choice of a folder and the numbers of the last run
+/import
 /sources/00000000-0000-7000-8003-000000000001/remove
 /p/00000000-0000-7000-8001-000000000005
 503 /p/00000000-0000-7000-8001-000000000003/original

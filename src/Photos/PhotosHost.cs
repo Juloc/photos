@@ -93,6 +93,8 @@ public static class PhotosHost
         builder.Services.AddSingleton<SourceFolders>();
         builder.Services.AddSingleton<SourceWalk>();
         builder.Services.AddSingleton<SourceReader>();
+        builder.Services.AddSingleton<Photos.Import.GoogleImporter>();       // the move from Google, part by part
+        builder.Services.AddSingleton<IJobHandler, Photos.Import.GoogleImportHandler>(); // kind "google"
         builder.Services.AddSingleton<ZipDownload>();                       // the zip download: made while it is sent
         builder.Services.AddSingleton(sp => new SourceTemp(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "tmp-sources")));
         builder.Services.AddSingleton<IJobHandler, SourceReadHandler>();    // kind "source": reads a folder, part by part

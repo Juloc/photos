@@ -17,6 +17,9 @@ public interface ISourceFile : IDisposable
     string? RealPath { get; }
 
     int Read(byte[] buffer, int count);
+
+    /// <summary>Reads at a place of the file, whatever was read before.</summary>
+    int ReadAt(byte[] buffer, int count, long position);
 }
 
 /// <summary>
@@ -91,6 +94,8 @@ public sealed class DiskSourceFs : ISourceFs
             _at += n;
             return n;
         }
+
+        public int ReadAt(byte[] buffer, int count, long position) => RandomAccess.Read(handle, buffer.AsSpan(0, count), position);
 
         public void Dispose() => handle.Dispose();
     }

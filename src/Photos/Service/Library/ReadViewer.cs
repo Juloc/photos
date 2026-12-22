@@ -14,7 +14,7 @@ public sealed class ReadViewer : Service<Guid, ViewerData>
     public override ServiceInfo Info => new(Op.Read, PhotoPermissions.Read);
 
     private const string One = """
-        select li.id, li.shown_at, a.taken_local is not null, li.favourite, a.derived_at is not null, li.file_name, a.media_type, a.bytes, a.width, a.height, a.lat, a.lon, a.camera, a.lens,
+        select li.id, li.shown_at, coalesce(a.taken_local, li.import_taken) is not null, li.favourite, a.derived_at is not null, li.file_name, a.media_type, a.bytes, a.width, a.height, coalesce(a.lat, li.lat), case when a.lat is null then li.lon else a.lon end, a.camera, a.lens,
                (select count(*) from visible_assets($1) v2 join library_items l2 on l2.id = v2.item_id and l2.person = $1 where l2.shown_at::date = li.shown_at::date) as in_day,
                (select count(*) from visible_assets($1) v2 join library_items l2 on l2.id = v2.item_id and l2.person = $1 where l2.shown_at::date = li.shown_at::date and (l2.shown_at, l2.id) >= (li.shown_at, li.id)) as pos,
                (select s.folder from asset_files f join sources s on s.id = f.source where f.asset = a.id and s.person = $1 order by f.missing_since nulls first, s.created limit 1) as folder,

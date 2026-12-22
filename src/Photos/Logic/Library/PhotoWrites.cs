@@ -13,11 +13,14 @@ public static class PhotoWrites
     /// Stores a draft for a person. The same bytes (the same hash) are one asset: the second upload only adds the person's row (and takes the photo out of their bin or out of hiding). A new asset gets its copy in the inbox of the data folder
     /// (given its name there before the commit, so a failed commit leaves at most a file that is removed after a day) and the job "inbox" is queued, which moves it into the originals tree. A picture that so far lies only in folders that are
     /// read in place gets the uploaded bytes as its own copy: what a person uploaded stays when a folder or a source goes.
+    /// <para><paramref name="import"/>: a picture of a move from another service. The same bytes are then only linked: a row the person has (in the timeline, in the bin, hidden) stays exactly as it is; a new row gets the day, place, caption and
+    /// favourite mark of the export. <see cref="UploadedPhoto.Duplicate"/> then says that the person had the picture already.</para>
     /// </summary>
-    public static async ValueTask<UploadedPhoto> SaveAsync(SqlTx tx, Guid person, PhotoDraft d, TimeZoneInfo zone, Inbox inbox, Jobs jobs, TimeProvider clock, CancellationToken ct)
+    public static async ValueTask<UploadedPhoto> SaveAsync(SqlTx tx, Guid person, PhotoDraft d, TimeZoneInfo zone, Inbox inbox, Jobs jobs, TimeProvider clock, CancellationToken ct, Photos.Import.ImportFacts? import = null)
     {
         var now = clock.GetUtcNow();
-        var (shownAt, fromFile) = ShownAt(d.TakenLocal, FileTimes.Wall(d.FileTime, zone, now), now);
+        var exported = import is not null && !OriginalPaths.IsDay(d.TakenLocal) && OriginalPaths.IsDay(import.Taken) ? DateTime.SpecifyKind(import.Taken!.Value, DateTimeKind.Unspecified) : (DateTime?)null;
+        var (shownAt, fromFile) = ShownAt(d.TakenLocal ?? exported, FileTimes.Wall(d.FileTime, zone, now), now);
         for (var attempt = 0; ; attempt++)
         {
             var existing = await tx.QueryAsync("select id, path is not null or inbox_since is not null from assets where sha256 = $1 for no key update", static r => (Id: r.GetGuid(0), Kept: r.GetBoolean(1)), ct, d.Sha256);
@@ -28,11 +31,23 @@ public static class PhotoWrites
                 if (!duplicate && !await InsertAssetAsync(tx, asset, null, AssetFacts.Of(d), ct)) { if (attempt < 2) continue; throw new InvalidOperationException("The asset could not be stored."); }
                 await tx.ExecAsync("update assets set inbox_since = $2 where id = $1", ct, asset, now);
                 inbox.Take(d.TmpPath, asset, d.MediaType);
-                await jobs.QueueAsync(tx, InboxMover.JobKind, "up-" + asset, null, null, ct);
+                // a move of many at once shares one job (the run that is waiting takes them all; the import asks once more at its end)
+                await jobs.QueueAsync(tx, InboxMover.JobKind, import is null ? "up-" + asset : "import-" + person.ToString("N"), null, null, ct);
             }
             else if (File.Exists(d.TmpPath)) File.Delete(d.TmpPath);
             if (d.Derived) await tx.ExecAsync("update assets set derived_at = coalesce(derived_at, $2) where id = $1", ct, asset, now);
             var item = Guid.CreateVersion7();
+            if (import is not null)
+            {
+                var added = await tx.QueryAsync("""
+                    insert into library_items (id, person, asset, file_name, shown_at, added_at, source, day_from_file, caption, favourite, import_taken, lat, lon)
+                    values ($1, $2, $3, $4, $5, $6, 'import', $7, $8, $9, $10, $11, $12)
+                    on conflict (person, asset) do nothing returning id
+                    """, static r => r.GetGuid(0), ct, item, person, asset, d.FileName, shownAt, now, fromFile, import.Caption, import.Favourite, exported, import.Latitude, import.Longitude);
+                if (added.Count == 1) return new UploadedPhoto(asset, item, false);
+                var had = await tx.QueryAsync("select id from library_items where person = $1 and asset = $2", static r => r.GetGuid(0), ct, person, asset);
+                return new UploadedPhoto(asset, had[0], true);
+            }
             var rows = await tx.QueryAsync("""
                 insert into library_items (id, person, asset, file_name, shown_at, added_at, day_from_file) values ($1, $2, $3, $4, $5, $6, $7)
                 on conflict (person, asset) do update set deleted_at = null, hidden_at = null, removed_at = null, source = 'upload'

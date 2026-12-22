@@ -16,6 +16,29 @@ public sealed class SourceAccess(SourceRoot root, ISourceFs fs, SourceGate gate)
 {
     public Task<OpenedSource> OpenAsync(string folder, string relative, CancellationToken ct) => gate.RunAsync(() => Open(folder, relative), ct);
 
+    /// <summary>Reads at a place of an opened file through the gate; into a piece of its own, so a read that comes back late writes into no buffer that is in use again.</summary>
+    public async ValueTask<int> ReadAtAsync(ISourceFile file, byte[] into, int count, long position, CancellationToken ct)
+    {
+        var (piece, n) = await gate.RunAsync(() => { var own = new byte[count]; return (own, file.ReadAt(own, count, position)); }, ct);
+        piece.AsSpan(0, n).CopyTo(into);
+        return n;
+    }
+
+    /// <summary>The zip files directly in a folder below the root (no link), by name; null when the folder does not answer or is not there.</summary>
+    public async Task<IReadOnlyList<SourceEntry>?> ZipsAsync(string folder, int most, CancellationToken ct)
+    {
+        if (!SourcePaths.IsName(folder)) return null;
+        var path = Path.Join(root.Path, folder);
+        try
+        {
+            if (await gate.RunAsync(() => fs.Kind(path), ct) != EntryKind.Folder) return null;
+            var (entries, _) = await SourceListing.AllAsync(gate, fs, path, SourcePaths.MaxFiles, ct);
+            return [.. entries.Where(e => e.Kind == EntryKind.File && SourcePaths.IsName(e.Name) && !SourcePaths.IsPassedOver(e.Name) && e.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(e => e.Name, StringComparer.Ordinal).Take(most)];
+        }
+        catch (Exception e) when (e is SourceUnreachableException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>Closes an opened file through the gate (at once, or when a hung access comes back).</summary>
     public ValueTask CloseAsync(ISourceFile file) => gate.CloseAsync(file);
 

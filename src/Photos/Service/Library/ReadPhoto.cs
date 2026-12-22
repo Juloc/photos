@@ -14,7 +14,7 @@ public sealed class ReadPhoto : Service<Guid, PhotoFacts>
     public override ServiceInfo Info => new(Op.Read, PhotoPermissions.Read);
 
     private const string Sql = $"""
-        select v.asset_id, li.shown_at, {SearchPhotos.DayFrom}, a.lat is not null and a.lon is not null, a.camera, a.lens, a.width, a.height, a.bytes, a.media_type, li.file_name,
+        select v.asset_id, li.shown_at, {SearchPhotos.DayFrom}, (a.lat is not null and a.lon is not null) or (li.lat is not null and li.lon is not null), a.camera, a.lens, a.width, a.height, a.bytes, a.media_type, li.file_name,
                li.favourite, li.caption, li.tags, {SearchPhotos.AlbumsOf},
                (select s.folder from asset_files f join sources s on s.id = f.source where f.asset = a.id and s.person = $1 order by f.missing_since nulls first, s.created limit 1)
         from visible_assets($1) v join library_items li on li.id = v.item_id and li.person = $1 join assets a on a.id = v.asset_id where v.asset_id = $2
