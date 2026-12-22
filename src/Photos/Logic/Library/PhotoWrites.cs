@@ -40,7 +40,7 @@ public static class PhotoWrites
             var item = Guid.CreateVersion7();
             var rows = await tx.QueryAsync("""
                 insert into library_items (id, person, asset, file_name, shown_at, added_at, day_from_file) values ($1, $2, $3, $4, $5, $6, $7)
-                on conflict (person, asset) do update set deleted_at = null, hidden_at = null, source = 'upload'
+                on conflict (person, asset) do update set deleted_at = null, hidden_at = null, removed_at = null, source = 'upload'
                 returning id
                 """, static r => r.GetGuid(0), ct, item, person, asset, d.FileName, shownAt, now, fromFile);
             return new UploadedPhoto(asset, rows[0], duplicate);
@@ -67,14 +67,18 @@ public static class PhotoWrites
             f.Latitude, f.Longitude, f.Camera, f.Lens, f.Orientation is { } ori ? (short)ori : null) == 1;
     }
 
+    /// <summary>How long a picture an AI removed from the bin can still be brought back (TOOL-06), and the least time it then has in the bin.</summary>
+    public static readonly TimeSpan KeepRemoved = TimeSpan.FromDays(7);
+
     /// <summary>
-    /// The purge (nightly, and after "delete now"): rows that went into the bin 30 days ago or earlier go, except those of a picture from a folder, which are hidden for good (the file is never touched); then every asset that no row holds and no folder
-    /// has goes with its original of the tree and its derived files. Returns how many assets were removed. Nothing below the sources root is ever opened here.
+    /// The purge (nightly, and after "delete now"): rows that went into the bin 30 days ago or earlier go, and rows an AI removed from the bin 7 days ago or earlier (those are not measured by the 30 days), except those of a picture from a folder, which are
+    /// hidden for good (the file is never touched); then every asset that no row holds and no folder has goes with its original of the tree and its derived files. Returns how many assets were removed. Nothing below the sources root is ever opened here.
     /// </summary>
     public static async Task<int> PurgeAsync(Npgsql.NpgsqlDataSource db, OriginalsRoot root, DerivedCache cache, DateTimeOffset now, CancellationToken ct)
     {
-        await db.ExecAsync("update library_items li set hidden_at = $2 where li.deleted_at is not null and li.deleted_at <= $1 and li.hidden_at is null and " + InMyFolder, ct, now - Bin.Keep, now);
-        await db.ExecAsync("delete from library_items where deleted_at is not null and deleted_at <= $1 and hidden_at is null", ct, now - Bin.Keep);
+        const string Due = "li.deleted_at is not null and li.hidden_at is null and case when li.removed_at is null then li.deleted_at <= $1 else li.removed_at <= $2 end";
+        await db.ExecAsync("update library_items li set hidden_at = $3 where " + Due + " and " + InMyFolder, ct, now - Bin.Keep, now - KeepRemoved, now);
+        await db.ExecAsync("delete from library_items li where " + Due, ct, now - Bin.Keep, now - KeepRemoved);
         var gone = await db.InTransactionAsync(async (conn, tx) =>
         {
             var rows = new List<(Guid Id, string? Path, byte[] Sha)>();

@@ -12,6 +12,6 @@ public sealed class ListBin : Service<None, IReadOnlyList<BinRow>>
     protected override async ValueTask<Result<IReadOnlyList<BinRow>>> Run(Call<None> c) =>
         await c.Sql.QueryAsync($"""
             select li.asset, li.deleted_at, a.derived_at is not null, {PhotoWrites.InMyFolder} from library_items li join assets a on a.id = li.asset
-            where li.person = $1 and li.deleted_at is not null and li.hidden_at is null order by li.deleted_at desc limit 200
+            where li.person = $1 and li.deleted_at is not null and li.hidden_at is null and li.removed_at is null order by li.deleted_at desc limit 200
             """, static r => new BinRow(r.GetGuid(0), r.GetFieldValue<DateTimeOffset>(1), r.GetBoolean(2), r.GetBoolean(3)), c.Ct, c.UserId);
 }

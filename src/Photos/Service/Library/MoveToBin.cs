@@ -46,7 +46,7 @@ public sealed class RestoreFromBin(TimeProvider clock) : Service<PhotosInput, Ch
     protected override async ValueTask<Result<Changed>> Run(Call<PhotosInput> c)
     {
         var photos = c.In.Photos.Distinct().ToArray();
-        var rows = await c.Tx.QueryAsync("select id, deleted_at::text from library_items where person = $1 and asset = any($2) and deleted_at is not null and hidden_at is null and deleted_at > $3 for update",
+        var rows = await c.Tx.QueryAsync("select id, deleted_at::text from library_items where person = $1 and asset = any($2) and deleted_at is not null and hidden_at is null and removed_at is null and deleted_at > $3 for update",
             static r => (Item: r.GetGuid(0), At: r.GetString(1)), c.Ct, c.UserId, photos, clock.GetUtcNow() - Base.Data.Bin.Keep);
         if (rows.Count != photos.Length) return Error.NotFound();
         await c.Tx.ExecAsync("update library_items set deleted_at = null where person = $1 and id = any($2)", c.Ct, c.UserId, rows.Select(r => r.Item).ToArray());

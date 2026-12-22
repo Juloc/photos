@@ -33,7 +33,7 @@ public sealed class UndoChange : Service<Guid, None>
                 await c.Tx.ExecAsync("update library_items set caption = $3 where person = $1 and id = $2", c.Ct, c.UserId, Id(data, "item"), data.GetProperty("old").GetString());
                 break;
             case "bin":
-                await c.Tx.ExecAsync("update library_items set deleted_at = null where person = $1 and id = any($2) and hidden_at is null and deleted_at = $3::text::timestamptz", c.Ct, c.UserId, Ids(data), data.GetProperty("at").GetString());
+                await c.Tx.ExecAsync("update library_items set deleted_at = null where person = $1 and id = any($2) and hidden_at is null and removed_at is null and deleted_at = $3::text::timestamptz", c.Ct, c.UserId, Ids(data), data.GetProperty("at").GetString());
                 break;
             case "restore":
                 foreach (var one in data.GetProperty("items").EnumerateArray())

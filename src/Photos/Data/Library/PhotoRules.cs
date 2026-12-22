@@ -26,7 +26,7 @@ public static class PhotoLimits
 public static class PhotoErrors
 {
     public const string TooLarge = "photos.too_large", Empty = "photos.empty", NotAPicture = "photos.not_a_picture", Unreadable = "photos.unreadable", Failed = "photos.failed", None = "photos.none", Busy = "photos.busy";
-    public const string Unchanged = "photos.unchanged", AlbumFull = "photos.album_full", TooManyAlbums = "photos.too_many_albums", TooManyTags = "photos.too_many_tags", UndoStale = "photos.undo_stale", ZipTooMany = "photos.zip_too_many";
+    public const string Unchanged = "photos.unchanged", AlbumFull = "photos.album_full", TooManyAlbums = "photos.too_many_albums", TooManyTags = "photos.too_many_tags", UndoStale = "photos.undo_stale", ZipTooMany = "photos.zip_too_many", Gone = "photos.gone_for_good";
 
     public static Error Refused(string code) => new(ErrorKind.Conflict, code, code switch
     {
@@ -35,6 +35,7 @@ public static class PhotoErrors
         TooManyAlbums => "There are too many albums.",
         TooManyTags => "A picture has too many tags.",
         UndoStale => "It was changed since, so it cannot be undone.",
+        Gone => "It is removed for good and cannot be brought back.",
         _ => "Too many pictures for one download.",
     });
 
