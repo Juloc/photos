@@ -10,6 +10,8 @@ This repository starts on 22 December 2026 from the state of the app at that day
 
 - Albums, tags, captions, zip download and the first tools for an AI (step 3 without sharing and choosing). Members of an album are prepared in the data and in `visible_assets`, no service adds one; choosing several pictures, ordering by hand, search and caption/tag editing have no page yet.
 
+- The inbox before the originals tree (the drive may sleep, hang or be off), and an AI's delete that can be restored for 7 days.
+
 ## Next
 
 - Rest of step 2 of [PLAN.md](PLAN.md): the start page on the base's `PhotoGrid`, `YearRail` and `MemoryRow`, the viewer as a dark stage.

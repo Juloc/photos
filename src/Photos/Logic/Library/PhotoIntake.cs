@@ -7,12 +7,12 @@ using Base.Web.Images;
 namespace Photos.Library;
 
 /// <summary>
-/// Takes the bytes of one upload: the first bytes decide the type (FILE-02: png, jpeg, gif, webp, never SVG or anything else), the body streams into a temporary file in <c>.tmp</c> of the originals folder while its SHA-256 is counted, and the
+/// Takes the bytes of one upload: the first bytes decide the type (FILE-02: png, jpeg, gif, webp, never SVG or anything else), the body streams into a temporary file in <c>.tmp</c> of the inbox while its SHA-256 is counted, and the
 /// size is held to the limit as it streams. The facts are read from the finished file; a file that is no picture is refused and removed.
 /// </summary>
 public static class PhotoIntake
 {
-    public static async Task<Result<PhotoDraft>> TakeAsync(Stream body, OriginalsRoot root, string fileName, long maxBytes, CancellationToken ct)
+    public static async Task<Result<PhotoDraft>> TakeAsync(Stream body, Inbox inbox, string fileName, long maxBytes, CancellationToken ct)
     {
         var head = new byte[FileKinds.HeadBytes];
         var have = 0;
@@ -26,8 +26,8 @@ public static class PhotoIntake
         var type = FileKinds.Sniff(head.AsSpan(0, have));
         if (!FileKinds.IsImage(type)) return PhotoErrors.Of(PhotoErrors.NotAPicture);       // before a byte is kept
 
-        root.Ensure();
-        var tmp = Path.Combine(root.TmpDir, Guid.NewGuid().ToString("N") + ".upload");
+        inbox.Ensure();
+        var tmp = Path.Combine(inbox.TmpDir, Guid.NewGuid().ToString("N") + ".upload");
         var keep = false;
         try
         {
@@ -46,6 +46,7 @@ public static class PhotoIntake
                 var buffer = new byte[64 * 1024];
                 int read;
                 while ((read = await body.ReadAsync(buffer, ct)) > 0) await Put(buffer.AsMemory(0, read));
+                file.Flush(flushToDisk: true);       // the picture is said to be stored only when it is on the disk
             }
             var facts = ImageFacts.Read(tmp);
             if (facts.Width is not { } w || facts.Height is not { } h) return PhotoErrors.Of(PhotoErrors.Unreadable);

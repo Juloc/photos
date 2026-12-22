@@ -2,6 +2,7 @@
 using System.Net;
 using Base.Accounts;
 using Base.Service;
+using Base.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -57,6 +58,8 @@ internal sealed class AppKit : IAsyncDisposable
             b.Configuration["BASE_DATA"] = kit.DataDir;
             b.Configuration["BASE_SETUP_CODE"] = "TEST-CODE-0000";
             b.Configuration["PHOTOS_SOURCES"] = kit.SourcesDir;
+            // no test touches a real /originals: the mount is a folder of this app that does not exist, so the tree is <data>/originals
+            b.Configuration["PHOTOS_ORIGINALS"] = Path.Combine(kit.DataDir, "mount");
             configure?.Invoke(b);
             b.WebHost.UseTestServer();
             // the test server knows no client address: every request comes from the same made-up one, as it would from one browser
@@ -101,6 +104,25 @@ internal sealed class AppKit : IAsyncDisposable
         var user = await users.CreateAsync(name, "!no-password-matches-this", "made-up-secret", confirmed: true, [], [role], replacePending: false);
         return (user.Id, await sessions.CreateAsync(user.Id, Ip, "test agent"));
     }
+
+    /// <summary>Runs every job that is due, until none is left (a job that waits for later stays).</summary>
+    public async Task SettleAsync()
+    {
+        var worker = App.Services.GetServices<IHostedService>().OfType<JobWorker>().Single();
+        var db = App.Services.GetRequiredService<NpgsqlDataSource>();
+        var until = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            while (await worker.RunOnceAsync(default)) { }
+            if (await db.CountAsync("select count(*) from jobs where state = 'running' or (state = 'waiting' and run_after <= now())") == 0) return;
+            Assert.True(DateTime.UtcNow < until, "the jobs did not end");
+            await Task.Delay(50);
+        }
+    }
+
+    /// <summary>Stops the worker's own loop, so a test runs the jobs itself, at the moment it chooses.</summary>
+    public void PauseJobs() =>
+        typeof(JobWorker).GetProperty("Paused", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(App.Services.GetServices<IHostedService>().OfType<JobWorker>().Single(), true);
 
     /// <summary>Runs one statement of a script of this test project (a file next to the test binary) with the person's id as $1.</summary>
     public async Task SeedAsync(string file, Guid person)

@@ -20,6 +20,13 @@ internal static partial class AlbumKit
     /// <summary>Uploads a small picture and returns its asset.</summary>
     public static async Task<Guid> UploadAsync(SourceKit s, (Guid Id, string Token) person, int side, string name)
     {
+        Assert.Equal(HttpStatusCode.OK, (await TryUploadAsync(s, person, side, name)).StatusCode);
+        return await s.One<Guid>("select asset from library_items where person = $1 order by added_at desc, id desc limit 1", person.Id);
+    }
+
+    /// <summary>Uploads a small picture as the page's script does and returns the answer.</summary>
+    public static async Task<HttpResponseMessage> TryUploadAsync(SourceKit s, (Guid Id, string Token) person, int side, string name)
+    {
         var token = FormToken().Match(await s.Text("/upload", person.Token)).Groups[1].Value;
         var form = new MultipartFormDataContent { { new StringContent(token), "_token" } };
         var file = new ByteArrayContent(SourceKit.Png(side));
@@ -30,8 +37,7 @@ internal static partial class AlbumKit
         request.Headers.Add("Origin", "http://localhost");
         request.Headers.Add("Sec-Fetch-Site", "same-origin");
         request.Headers.Add("Accept", "application/json");
-        Assert.Equal(HttpStatusCode.OK, (await s.Kit.Client.SendAsync(request)).StatusCode);
-        return await s.One<Guid>("select asset from library_items where person = $1 order by added_at desc, id desc limit 1", person.Id);
+        return await s.Kit.Client.SendAsync(request);
     }
 
     /// <summary>A new album through the page; returns its id.</summary>

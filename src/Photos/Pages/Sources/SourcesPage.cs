@@ -9,15 +9,16 @@ namespace Photos.Sources;
 
 /// <summary>
 /// Bildquellen: the folders that are read in place, each with its state, counts and last read, and "read now". An administrator also adds and removes them. The page shows rows only; it never touches the drive.
-/// While a read goes on, its progress stands below (the base's panel, which asks for news by itself).
+/// Above the folders, what waits for the storage drive, when something does. While a read goes on, its progress stands below (the base's panel, which asks for news by itself).
 /// </summary>
 [Page("/sources", PhotoPermissions.Read)]
 // a read that goes on adds the two reads of its progress run (the run and its events), for each source that is being read
 [Budget(Trips = 9)]
-public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clock) : Page
+public sealed class SourcesPage(ListSources list, ReadInbox inbox, JobRuns runs, TimeProvider clock) : Page
 {
     private IReadOnlyList<SourceRow> _rows = [];
     private readonly List<(SourceRow Row, StepJobView View, long Run)> _reading = [];
+    private InboxState _inbox = new(0, null, "ok");
     private bool _admin, _canWrite;
 
     public override async ValueTask Load(PageContext c)
@@ -27,6 +28,9 @@ public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clo
         var result = await c.Run(list, default);
         if (!result.Ok) { c.Fail(result.Error!); return; }
         _rows = result.Value;
+        var waiting = await c.Run(inbox, default);
+        if (!waiting.Ok) { c.Fail(waiting.Error!); return; }
+        _inbox = waiting.Value;
         foreach (var row in _rows)
             if (row.State == "reading" && row.Run is { } run && await runs.ReadViewAsync(run, c.Ct) is { } found) _reading.Add((row, found.View, run));
     }
@@ -35,6 +39,7 @@ public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clo
     {
         page.Title("sources.title");
         if (_admin) page.Action(new PostButton("/sources/add", "sources.add") { Kind = ButtonKind.Primary, Mini = false, IconName = Ic.Plus, Fields = [("do", "look")] });
+        if (_inbox.Waiting > 0) page.Add(new Card("sources.inbox", new Waiting(_inbox)));
         if (_rows.Count == 0)
         {
             page.Add(new EmptyState(Ic.Folder, "sources.empty", _admin ? "sources.empty_text" : "sources.empty_member"));
@@ -49,6 +54,18 @@ public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clo
         {
             page.Add(new El(Tag.H2, new Text(row.Folder)).Class("section-title"));
             page.Add(new JobPanel(view, "/api/photos/source-runs/" + run.ToString(CultureInfo.InvariantCulture)) { Now = clock.GetUtcNow() });
+        }
+    }
+
+    /// <summary>What waits in the inbox, since when, and why when the drive is the reason.</summary>
+    private sealed class Waiting(InboxState inbox) : IComponent
+    {
+        public void Write(ref Html h)
+        {
+            h.Open(Tag.P);
+            h.T("sources.inbox_count", ("n", inbox.Waiting.ToString(CultureInfo.InvariantCulture)), ("when", inbox.Since is { } since ? h.StampText(since) : ""));
+            h.Close(Tag.P);
+            if (inbox.Tree != "ok") Notice.Warn("sources.tree." + inbox.Tree).Write(ref h);
         }
     }
 

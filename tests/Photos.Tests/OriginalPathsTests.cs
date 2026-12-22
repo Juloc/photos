@@ -53,20 +53,6 @@ public class OriginalPathsTests
     }
 
     [Fact]
-    public void The_originals_folder_is_the_mount_when_it_can_be_written_else_the_data_folder()
-    {
-        var data = Path.Combine(Path.GetTempPath(), "photos-root-" + Guid.NewGuid().ToString("N"));
-        var mount = Path.Combine(data, "mount");
-        try
-        {
-            Assert.Equal(Path.GetFullPath(Path.Combine(data, "originals")), OriginalsRoot.Resolve(data, mount).Path);       // no such folder: the data folder
-            Directory.CreateDirectory(mount);
-            Assert.Equal(Path.GetFullPath(mount), OriginalsRoot.Resolve(data, mount).Path);
-        }
-        finally { if (Directory.Exists(data)) Directory.Delete(data, true); }
-    }
-
-    [Fact]
     public void A_derived_file_lies_in_a_folder_of_the_first_two_hex_digits_with_the_side_and_the_edit()
     {
         var cache = new DerivedCache("/srv/cache");

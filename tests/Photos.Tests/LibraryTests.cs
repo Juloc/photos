@@ -36,6 +36,11 @@ public partial class LibraryTests
         return await kit.Client.SendAsync(request);
     }
 
+    private static string[] Pictures(AppKit kit) =>
+        Directory.Exists(Path.Combine(kit.DataDir, "originals"))
+            ? [.. Directory.GetFiles(Path.Combine(kit.DataDir, "originals"), "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith('.') && !f.Contains(".tmp"))]
+            : [];
+
     private static async Task<Guid> AssetOf(NpgsqlDataSource db, Guid person)
     {
         await using var cmd = db.CreateCommand("select asset from library_items where person = $1");
@@ -97,9 +102,10 @@ public partial class LibraryTests
         var db = kit.App.Services.GetRequiredService<NpgsqlDataSource>();
         Assert.Equal(1, await db.CountAsync("select count(*) from assets"));
         Assert.Equal(2, await db.CountAsync("select count(*) from library_items"));
-        // one file on disk, in the tree
-        var root = kit.App.Services.GetRequiredService<OriginalsRoot>().Path;
-        Assert.Single(Directory.GetFiles(root, "*", SearchOption.AllDirectories), f => !f.Contains(Path.DirectorySeparatorChar + ".tmp" + Path.DirectorySeparatorChar));
+        // one file on disk, in the tree, once the move has run
+        await kit.SettleAsync();
+        Assert.Single(Pictures(kit));
+        Assert.Empty(Directory.GetFiles(kit.App.Services.GetRequiredService<Inbox>().Folder));
     }
 
     [Fact]
@@ -116,8 +122,8 @@ public partial class LibraryTests
         }
         var db = kit.App.Services.GetRequiredService<NpgsqlDataSource>();
         Assert.Equal(0, await db.CountAsync("select count(*) from assets"));
-        var root = kit.App.Services.GetRequiredService<OriginalsRoot>();
-        Assert.Empty(Directory.Exists(root.Path) ? Directory.GetFiles(root.Path, "*", SearchOption.AllDirectories) : []);
+        foreach (var folder in new[] { "originals", "inbox" }.Select(f => Path.Combine(kit.DataDir, f)))
+            Assert.Empty(Directory.Exists(folder) ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories) : []);
     }
 
     [Fact]
@@ -130,22 +136,24 @@ public partial class LibraryTests
         await Upload(kit, a.Token, bytes);
         await Upload(kit, b.Token, bytes);
         var db = kit.App.Services.GetRequiredService<NpgsqlDataSource>();
-        var root = kit.App.Services.GetRequiredService<OriginalsRoot>();
         var cache = kit.App.Services.GetRequiredService<DerivedCache>();
-        string Original() => Directory.GetFiles(root.Path, "*", SearchOption.AllDirectories).Single(f => !f.Contains(".tmp"));
-        var file = Original();
+        var inbox = kit.App.Services.GetRequiredService<Inbox>();
+        var jobs = kit.App.Services.GetRequiredService<Base.Web.Jobs>();
+        await kit.SettleAsync();
+        var file = Assert.Single(Pictures(kit));
 
         await db.ExecuteAsync("update library_items set deleted_at = now() - interval '31 days' where person = $1", a.Id);
-        Assert.Equal(0, await PhotoWrites.PurgeAsync(db, root, cache, DateTimeOffset.UtcNow, default));
+        Assert.Equal(0, await PhotoWrites.PurgeAsync(db, inbox, cache, jobs, DateTimeOffset.UtcNow, default));
         Assert.Equal(1, await db.CountAsync("select count(*) from library_items"));       // Anna's row went, Ben's holds the asset
         Assert.True(File.Exists(file));
 
         await db.ExecuteAsync("update library_items set deleted_at = now() - interval '29 days' where person = $1", b.Id);
-        Assert.Equal(0, await PhotoWrites.PurgeAsync(db, root, cache, DateTimeOffset.UtcNow, default));       // 29 days: still in the bin
+        Assert.Equal(0, await PhotoWrites.PurgeAsync(db, inbox, cache, jobs, DateTimeOffset.UtcNow, default));       // 29 days: still in the bin
         Assert.True(File.Exists(file));
 
         await db.ExecuteAsync("update library_items set deleted_at = now() - interval '31 days' where person = $1", b.Id);
-        Assert.Equal(1, await PhotoWrites.PurgeAsync(db, root, cache, DateTimeOffset.UtcNow, default));
+        Assert.Equal(1, await PhotoWrites.PurgeAsync(db, inbox, cache, jobs, DateTimeOffset.UtcNow, default));
+        await kit.SettleAsync();
         Assert.False(File.Exists(file));
         Assert.Equal(0, await db.CountAsync("select count(*) from assets"));
     }

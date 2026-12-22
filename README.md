@@ -4,7 +4,7 @@ Fotos is your family's own photo library, on your own server: upload photos in t
 
 ## What it does
 
-- **Upload from any browser.** Choose several photos at once (JPEG, PNG, GIF or WebP). The same picture uploaded twice is stored once.
+- **Upload from any browser.** Choose several photos at once (JPEG, PNG, GIF or WebP). The same picture uploaded twice is stored once. Uploading works while your storage drive sleeps, is off or hangs: the photos are safe on the server, can be seen at once, and move to the drive when it answers.
 - **The folders you already have.** Point Fotos at folders on your storage drive: their pictures show up in one person's library without being copied, and Fotos never writes, renames or deletes anything there. Press "Read now" to take in what is new. A renamed or moved file keeps its favourite mark, deleting in Fotos only hides a picture, and a sleeping or missing drive never counts as deleted pictures. For now JPEG, PNG, GIF and WebP; other files are counted.
 - **A timeline by day.** The newest photos first, a heading for every month, loaded in pages. The small pictures are made in the background; until a photo has its picture, a calm placeholder stands in its place.
 - **Albums.** Make albums, put photos in from the viewer, pick a cover, and download an album as a zip with the originals. The photos stay in the library when an album goes. Sharing albums comes later.

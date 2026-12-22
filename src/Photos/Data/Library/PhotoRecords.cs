@@ -1,10 +1,13 @@
 namespace Photos.Library;
 
-/// <summary>A picture that the upload door has written to a temporary file in the originals folder and checked (its first bytes, its size, its facts); not yet stored. <see cref="Sha256"/> is the hash of the whole file.</summary>
+/// <summary>A picture that the upload door has written to a temporary file in the inbox and checked (its first bytes, its size, its facts); not yet stored. <see cref="Sha256"/> is the hash of the whole file.</summary>
 public sealed record PhotoDraft(string TmpPath, byte[] Sha256, long Bytes, string MediaType, int Width, int Height, int? Orientation, DateTime? TakenLocal, TimeSpan? Offset, double? Latitude, double? Longitude, string? Camera, string? Lens, string FileName)
 {
     /// <summary>The time of the person's file as the browser told it; it counts only for a picture without a day taken.</summary>
     public DateTimeOffset? FileTime { get; init; }
+
+    /// <summary>The tile and the viewer copy were made from the temporary file.</summary>
+    public bool Derived { get; init; }
 }
 
 /// <summary>The facts an asset row holds of a picture, from an upload or from a file of a folder.</summary>
@@ -43,11 +46,17 @@ public sealed record ViewerAlbum(Guid Id, string Title, bool Mine, bool Cover);
 /// <summary>One photo in the bin: when it went in (it is removed 30 days later). One of a folder is then only hidden: the file stays.</summary>
 public sealed record BinRow(Guid Asset, DateTimeOffset DeletedAt, bool Derived, bool FromFolder);
 
-/// <summary>What a door needs to answer a file of a photo the person may see: what it is, the hash (the name of the derived files), the stored edit, and the path in the originals tree (null for a picture that lies only in a folder that is read in place).</summary>
+/// <summary>What a door needs to answer a file of a photo the person may see: what it is, the hash (the name of the derived files), the stored edit, and the path in the originals tree (null for a picture that waits in the inbox or lies only in a folder that is read in place).</summary>
 public sealed record OpenedPhoto(Guid Asset, string? Path, string MediaType, byte[] Sha256, string FileName, string? EditJson, bool Derived)
 {
     /// <summary>For a picture without a path in the tree: where the person's own sources have it now.</summary>
     public IReadOnlyList<SourcePlace> Places { get; init; } = [];
+
+    /// <summary>The original waits in the inbox of the data folder.</summary>
+    public bool InInbox { get; init; }
+
+    /// <summary>The marker of the originals tree, null while there is none.</summary>
+    public string? TreeMarker { get; init; }
 
     /// <summary>Where the picture stands in the timeline of the person whose row it is.</summary>
     public DateTime ShownAt { get; init; }

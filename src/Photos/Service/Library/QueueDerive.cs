@@ -15,10 +15,10 @@ public sealed class QueueDerive(Jobs jobs) : Service<Guid, None>
 
     protected override async ValueTask<Result<None>> Run(Call<Guid> c)
     {
-        var rows = await c.Tx.QueryAsync("select li.edit::text, a.path is not null from visible_assets($1) v join library_items li on li.id = v.item_id join assets a on a.id = v.asset_id where v.asset_id = $2",
-            static r => (Edit: r.IsDBNull(0) ? null : r.GetString(0), InTree: r.GetBoolean(1)), c.Ct, c.UserId, c.In);
+        var rows = await c.Tx.QueryAsync("select li.edit::text, a.path is not null or a.inbox_since is not null from visible_assets($1) v join library_items li on li.id = v.item_id join assets a on a.id = v.asset_id where v.asset_id = $2",
+            static r => (Edit: r.IsDBNull(0) ? null : r.GetString(0), OwnCopy: r.GetBoolean(1)), c.Ct, c.UserId, c.In);
         if (rows.Count == 0) return Error.NotFound();
-        if (!rows[0].InTree) return new None();
+        if (!rows[0].OwnCopy) return new None();
         await jobs.QueueAsync(c.Tx, "derive", c.In.ToString(), rows[0].Edit is { } edit ? new { edit = System.Text.Json.JsonDocument.Parse(edit).RootElement.Clone() } : null, null, c.Ct);
         return new None();
     }

@@ -53,13 +53,20 @@ internal sealed partial class SourceKit : IAsyncDisposable
     public NpgsqlDataSource Db => Kit.App.Services.GetRequiredService<NpgsqlDataSource>();
     public string Root => Kit.SourcesDir;
 
-    public static async Task<SourceKit> StartAsync(TimeSpan? limit = null)
+    /// <summary>The disk of the originals tree and the room of the data disk, both of which a test can change.</summary>
+    public SpyTreeFs Tree { get; } = new();
+    public FakeDisk Disk { get; } = new();
+
+    public static async Task<SourceKit> StartAsync(TimeSpan? limit = null, TimeSpan? treeLimit = null)
     {
         var s = new SourceKit();
         s.Kit = await AppKit.StartAsync(configure: b =>
         {
             b.Services.AddSingleton<ISourceFs>(s.Fs);
             if (limit is { } wait) b.Services.AddSingleton(new SourceGate(wait));
+            b.Services.AddSingleton<ITreeFs>(s.Tree);
+            if (treeLimit is { } treeWait) b.Services.AddSingleton(new TreeGate(new SourceGate(treeWait)));
+            b.Services.AddSingleton<IDiskSpace>(s.Disk);
         });
         s.Admin = await s.Kit.AddPersonAsync("Admin", "admin");
         s.Member = await s.Kit.AddPersonAsync("Mira", "member");
@@ -70,6 +77,8 @@ internal sealed partial class SourceKit : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Fs.Hang = false;
+        Tree.Hang = false;
+        Tree.CutAt = null;
         await Kit.DisposeAsync();
     }
 

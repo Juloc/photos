@@ -17,7 +17,7 @@ public sealed record ZipRequest(Guid Person, Guid? Album, Guid[] Assets, string 
 /// Makes a zip while it is sent: nothing is held whole in memory or written to disk (a pipe of a few pieces lies between the maker and the answer). Every picture is asked of the access view again at the moment it is written, so one that went to
 /// the bin, was hidden or left the album meanwhile is left out. A picture of a folder whose drive does not answer is left out and named in a text file in the zip. The originals go in as they are, uncompressed.
 /// </summary>
-public sealed class ZipDownload(NpgsqlDataSource db, OriginalsRoot root, SourceAccess access, ILogger<ZipDownload> log)
+public sealed class ZipDownload(NpgsqlDataSource db, Inbox inbox, OriginalsTree tree, SourceAccess access, ILogger<ZipDownload> log)
 {
     private const string StillInAlbum = $"""
         select 1 from albums al join album_items ai on ai.album = al.id join visible_assets($1) v on v.item_id = ai.item
@@ -37,12 +37,9 @@ public sealed class ZipDownload(NpgsqlDataSource db, OriginalsRoot root, SourceA
         {
             ct.ThrowIfCancellationRequested();
             if (request.Album is { } album && (await db.QueryAsync(StillInAlbum, static r => true, ct, request.Person, asset, album)).Count == 0) continue;
-            var found = await db.QueryAsync(PhotoAccess.Sql, PhotoAccess.Row, ct, request.Person, asset);
-            if (found.Count == 0) continue;
-            var photo = found[0];
-            if (photo.Path is null) photo = photo with { Places = [.. await db.QueryAsync(PhotoAccess.PlacesSql, PhotoAccess.Place, ct, request.Person, asset)] };
-            var original = await Originals.OpenAsync(photo, root, access, ct);
-            var name = photo.FileName.Length > 0 ? photo.FileName : Path.GetFileName(photo.Path);
+            if (await OpenAsync(request.Person, asset, ct) is not var (photo, original)) continue;
+            if (original.Moved && await OpenAsync(request.Person, asset, ct) is var (again, after)) (photo, original) = (again, after);       // it went into the tree just now
+            var name = photo.FileName.Length > 0 ? photo.FileName : Path.GetFileName(photo.Path) ?? "";
             var entryName = names.Take(name, asset.ToString("N"));
             if (original.Content is not { } content) { notes.Add(entryName); continue; }
             await using (content)
@@ -65,6 +62,15 @@ public sealed class ZipDownload(NpgsqlDataSource db, OriginalsRoot root, SourceA
         var note = zip.CreateEntry(request.NoteName);
         await using var text = await note.OpenAsync(ct);
         await text.WriteAsync(Encoding.UTF8.GetBytes(request.NoteIntro + "\n" + string.Join('\n', notes) + "\n"), ct);
+    }
+
+    private async Task<(OpenedPhoto Photo, Original Original)?> OpenAsync(Guid person, Guid asset, CancellationToken ct)
+    {
+        var found = await db.QueryAsync(PhotoAccess.Sql, PhotoAccess.Row, ct, person, asset);
+        if (found.Count == 0) return null;
+        var photo = found[0];
+        if (photo.Path is null && !photo.InInbox) photo = photo with { Places = [.. await db.QueryAsync(PhotoAccess.PlacesSql, PhotoAccess.Place, ct, person, asset)] };
+        return (photo, await Originals.OpenAsync(photo, inbox, tree, access, ct));
     }
 
     /// <summary>A read-only stream whose bytes a task writes while they are read; closing it stops the task.</summary>

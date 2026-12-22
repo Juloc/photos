@@ -37,8 +37,12 @@ public static class PhotosHost
             new("GET", PhotoDoors.ViewPattern, DoorProof.Session),
             new("GET", SourceDoors.RunPattern, DoorProof.Session),
         ],
-        // the one setting of this slice: the largest photo of an upload, in megabytes (OPS-03)
-        Settings = [SettingRule.Int(PhotoLimits.MaxMbKey, SettingScope.Instance, 1, PhotoLimits.MaxMbLimit)],
+        // the largest photo of an upload, in megabytes, and how much may wait in the inbox for the storage drive, in gigabytes (OPS-03)
+        Settings =
+        [
+            SettingRule.Int(PhotoLimits.MaxMbKey, SettingScope.Instance, 1, PhotoLimits.MaxMbLimit),
+            SettingRule.Int(PhotoLimits.InboxGbKey, SettingScope.Instance, 1, PhotoLimits.MaxInboxGb),
+        ],
         // the menu: the places of the family (ARCHITECTURE "Pages"), and the settings at the foot (and in the person menu)
         Places =
         [
@@ -68,7 +72,18 @@ public static class PhotosHost
         var builder = WebApplication.CreateSlimBuilder(args);
         configure?.Invoke(builder);
         var definition = options is null ? Options : options(Options);
-        builder.Services.AddSingleton<OriginalsRoot>(sp => OriginalsRoot.Resolve(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data"));
+        // the originals tree and the inbox before it (decision 11): nothing here touches the tree, its drive may sleep; a test puts its own disk, time limit and free space in before this
+        builder.Services.AddSingleton(sp =>
+        {
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            return new OriginalsRoot(configuration["PHOTOS_ORIGINALS"] ?? OriginalsRoot.Mount, Path.Combine(configuration["BASE_DATA"] ?? "data", "originals"));
+        });
+        builder.Services.TryAddSingleton<ITreeFs, DiskTreeFs>();
+        builder.Services.TryAddSingleton(new TreeGate(new SourceGate(TreeGate.DefaultLimit)));
+        builder.Services.TryAddSingleton<IDiskSpace, DiskSpace>();
+        builder.Services.AddSingleton<OriginalsTree>();
+        builder.Services.AddSingleton(sp => new Inbox(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", sp.GetRequiredService<IDiskSpace>()));
+        builder.Services.AddSingleton<InboxMover>();
         builder.Services.AddSingleton<DerivedCache>(sp => new DerivedCache(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "cache")));
         // folders read in place (decision 3): nothing here touches the drive; a test puts its own disk and time limit in before this
         builder.Services.TryAddSingleton<SourceRoot>(sp => new SourceRoot(sp.GetRequiredService<IConfiguration>()["PHOTOS_SOURCES"] ?? SourceRoot.Mount));
@@ -82,7 +97,8 @@ public static class PhotosHost
         builder.Services.AddSingleton(sp => new SourceTemp(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "tmp-sources")));
         builder.Services.AddSingleton<IJobHandler, SourceReadHandler>();    // kind "source": reads a folder, part by part
         builder.Services.AddSingleton<IJobHandler, SourceFoldersHandler>(); // kind "folders": which folders can be chosen, when a person asks
-        builder.Services.AddSingleton<IJobHandler, DeriveHandler>();       // kind "derive": the tile and the viewer copy of a new photo
+        builder.Services.AddSingleton<IJobHandler, DeriveHandler>();       // kind "derive": the tile and the viewer copy of a photo whose small pictures are gone
+        builder.Services.AddSingleton<IJobHandler, InboxHandler>();        // kind "inbox": from the inbox into the originals tree
         builder.Services.AddSingleton<IJobHandler, PurgeHandler>();        // kind "purge": the bin after 30 days and the files no library holds
         builder.Services.AddHostedService<PurgeSchedule>();               // queues the purge once a day
         builder.AddBase(definition);

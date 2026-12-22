@@ -9,6 +9,7 @@ The how behind [PLAN.md](PLAN.md) (the what). Built on base (copy in `base/`, ru
 | App | `src/Photos` (one container) | Pages, services, the upload and import doors, the derivative and import workers. |
 | Database | the shared PostgreSQL of JulOS (own database) | Library, albums, sharing, jobs. Never the pictures themselves. |
 | Originals | a folder mounted at `/originals` (a storage drive; without a mount: `/data/originals`) | The readable tree, never changed by the app after writing. |
+| Inbox | the data volume, `/data/inbox` | New pictures until they are in the tree. To be backed up with the data volume. |
 | Derived files | the data volume, `/data/cache` | Tiles, viewer copies, video stills. Rebuildable, no backup needed. |
 | Sidecar (later) | `photos-ai` | Local image models (faces, pets, content search), ffmpeg for heavy video work. Not in the core. |
 | Phone app (later) | own repository `photos-android` | Background backup through the device door. |
@@ -18,9 +19,12 @@ OPS-01 is a guide: the second mount `/originals` is decision 1 in `docs/DECISION
 ## Originals on disk
 
 - Path: `/originals/<yyyy>/<mm>/<yyyy-mm-dd_hh-mm-ss>_<first 8 hex of sha256>.<ext>` by the day taken (local time of the photo); unknown day: `/originals/undated/`.
-- Written once: to a temporary file in `/originals/.tmp/`, hashed while streaming (SHA-256), then moved atomically. The same hash twice is stored once (`assets.sha256` unique); the second upload only adds the photo to the person's library.
+- **Inbox first** (decision 11): the drive of the tree may sleep, be off or hang. A new picture is written to `/data/inbox/.tmp/`, hashed while streaming (SHA-256), flushed, given its name `/data/inbox/<asset id>.<ext>`, and its row, facts and small pictures are stored; it answers from there. The job `inbox` then copies it into `<tree>/.tmp/`, flushes, reads the copy back and compares size and hash, names it (never over another file; an identical file that is there is taken over), switches the row (`path` set, `inbox_since` cleared) and only then removes the inbox copy. There is a complete copy at every moment. The same hash twice is stored once (`assets.sha256` unique); the second upload only adds the photo to the person's library.
+- **One way to the tree** (`OriginalsTree`): every access goes through a gate of its own (20 s; while one access hangs no other starts). It writes only a new file under a name of ours, its own temporary files and the marker, and deletes only those temporary files and what the purge noted (`tree_deletes`). No start, page view or health check touches the tree; only the jobs and a person's download of an original do.
+- **The marker** `.photos-tree` in the root of the tree is written once. A folder without it (a drive that is not mounted) is "not there" and never filled. An older installation gets it only when a file the database knows lies there. Moving to another drive means copying the whole tree, hidden files included.
+- A drive that does not answer, is not there or cannot be written is tried again after 1, 2, 4, ... minutes, up to an hour. The inbox takes at most `photos.inbox_gb` (default 20) and never so much that less than 5 GB stays free on the data disk; above it an upload is refused.
 - Never edited: rotate, crop, a changed day or place are rows in the database; the derived files follow them; downloads give the original (and, for an outside link with "remove place", a re-encoded copy without metadata).
-- Delete: the bin keeps a photo 30 days; then the row goes and, when no library holds the asset any more, the file goes.
+- Delete: the bin keeps a photo 30 days; then the row goes and, when no library holds the asset any more, the inbox copy goes and the file of the tree is noted and deleted when the drive answers. A person's "delete now" does the same at once. An AI's delete (the tool `delete_forever`) only takes the photo out of the bin (`library_items.removed_at`): row and file stay 7 more days, the person restores it from "what my AI did", the nightly purge finishes it.
 
 ## Folders read in place (`/sources`)
 

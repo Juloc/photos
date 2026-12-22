@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Base.Web.Images;
 
 namespace Photos.Library;
 
@@ -32,6 +33,18 @@ public sealed class DerivedCache(string root)
     {
         try { return new FileStream(PathOf(sha256, side, editJson), FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true); }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+    }
+
+    /// <summary>Makes both derived files from a picture file (of the data folder). Null when they are made, else why the picture could not be decoded.</summary>
+    public async Task<ImageRefusal?> MakeAsync(ReadOnlyMemory<byte> sha256, string path, string? editJson, ImageEdit? edit, CancellationToken ct)
+    {
+        try
+        {
+            var made = await ImageDerivatives.WebpAsync(path, Sides, edit, null, ct);
+            foreach (var (side, bytes) in made) await WriteAsync(sha256, side, editJson, bytes, ct);
+            return null;
+        }
+        catch (ImageRefusedException refused) { return refused.Reason; }
     }
 
     /// <summary>Writes a derived file so that a reader never sees half of it: a temporary file beside it, then a move.</summary>

@@ -4,7 +4,7 @@ namespace Photos.Library;
 
 /// <summary>
 /// Where an original lies in the readable tree (ARCHITECTURE "Originals on disk"): <c>yyyy/mm/yyyy-mm-dd_hh-mm-ss_&lt;first 8 hex of sha256&gt;.&lt;ext&gt;</c> by the day taken (the camera's clock), <c>undated/&lt;8 hex&gt;.&lt;ext&gt;</c> when
-/// there is no day. The extension comes from the type the first bytes said, never from the name the person sent. Pure: no disk is touched here except by <see cref="Free"/>.
+/// there is no day. The extension comes from the type the first bytes said, never from the name the person sent. Pure: no disk is touched here.
 /// </summary>
 public static class OriginalPaths
 {
@@ -44,22 +44,5 @@ public static class OriginalPaths
         var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var full = Path.GetFullPath(Path.Combine(fullRoot, relative));
         return full.StartsWith(fullRoot, StringComparison.Ordinal) ? full : null;
-    }
-
-    /// <summary>
-    /// The relative path to write to: <paramref name="relative"/> itself, or the same with <c>_2</c>, <c>_3</c> ... before the extension when a file of another size already lies there (two pictures with one second and the same first hash
-    /// bytes; in practice never). A file of the same size is the same picture (an earlier write that never got its row) and is kept as it is.
-    /// </summary>
-    public static string Free(string root, string relative, long bytes)
-    {
-        var candidate = relative;
-        for (var n = 2; n < 100; n++)
-        {
-            var full = Resolve(root, candidate) ?? throw new ArgumentException("The path leaves the root.", nameof(relative));
-            if (!File.Exists(full) || new FileInfo(full).Length == bytes) return candidate;
-            var dot = relative.LastIndexOf('.');
-            candidate = $"{relative[..dot]}_{n}{relative[dot..]}";
-        }
-        throw new IOException("No free name for the original.");
     }
 }

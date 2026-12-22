@@ -3,8 +3,8 @@
 with s as (
   select g, ('00000000-0000-7000-8001-' || lpad(to_hex(g), 12, '0'))::uuid as aid, timestamp '2026-12-01 12:00' - g * interval '15 minutes' as t from generate_series(1, 10000) g
 ), a as (
-  insert into assets (id, sha256, path, media_type, bytes, width, height, taken_local)
-  select aid, sha256(('seed-' || g)::text::bytea), 'undated/seed' || g || '.jpg', 'image/jpeg', 1000 + g, 4032, 3024, t from s returning id
+  insert into assets (id, sha256, path, inbox_since, media_type, bytes, width, height, taken_local)
+  select aid, sha256(('seed-' || g)::text::bytea), case when g % 100 <> 0 then 'undated/seed' || g || '.jpg' end, case when g % 100 = 0 then now() end, 'image/jpeg', 1000 + g, 4032, 3024, t from s returning id
 ), src as (
   insert into sources (id, person, folder, state, read_at, pictures)
   select ('00000000-0000-7000-8003-' || lpad(to_hex(g), 12, '0'))::uuid, $1, 'Folder ' || g, 'ok', now(), 100 from generate_series(1, 20) g returning id

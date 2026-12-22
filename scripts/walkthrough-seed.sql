@@ -94,3 +94,7 @@ insert into album_items (album, item, added_by, position)
 select a.album::uuid, li.id, li.person, row_number() over (partition by a.album order by li.shown_at)
 from (values ('00000000-0000-7000-8004-000000000001', 1, 14), ('00000000-0000-7000-8004-000000000002', 3, 5)) as a(album, lo, hi)
 join library_items li on li.id between ('00000000-0000-7000-8002-' || lpad(to_hex(a.lo), 12, '0'))::uuid and ('00000000-0000-7000-8002-' || lpad(to_hex(a.hi), 12, '0'))::uuid;
+
+-- The inbox (decision 11): two pictures of the first person that wait for a storage drive that did not answer (rows only, no file behind them).
+update assets set path = null, inbox_since = now() - interval '3 hours' where id in ('00000000-0000-7000-8001-000000000001', '00000000-0000-7000-8001-000000000002');
+insert into originals_tree (id, state, failures, next_try, since) values (1, 'unreachable', 3, now() + interval '1 day', now() - interval '3 hours');

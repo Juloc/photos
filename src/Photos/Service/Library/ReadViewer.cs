@@ -18,7 +18,7 @@ public sealed class ReadViewer : Service<Guid, ViewerData>
                (select count(*) from visible_assets($1) v2 join library_items l2 on l2.id = v2.item_id and l2.person = $1 where l2.shown_at::date = li.shown_at::date) as in_day,
                (select count(*) from visible_assets($1) v2 join library_items l2 on l2.id = v2.item_id and l2.person = $1 where l2.shown_at::date = li.shown_at::date and (l2.shown_at, l2.id) >= (li.shown_at, li.id)) as pos,
                (select s.folder from asset_files f join sources s on s.id = f.source where f.asset = a.id and s.person = $1 order by f.missing_since nulls first, s.created limit 1) as folder,
-               a.path is not null or exists (select 1 from asset_files f join sources s on s.id = f.source where f.asset = a.id and s.person = $1 and f.missing_since is null) as has_original,
+               a.path is not null or a.inbox_since is not null or exists (select 1 from asset_files f join sources s on s.id = f.source where f.asset = a.id and s.person = $1 and f.missing_since is null) as has_original,
                li.day_from_file, li.caption, li.tags
         from visible_assets($1) v join library_items li on li.id = v.item_id and li.person = $1 join assets a on a.id = v.asset_id where v.asset_id = $2
         """;

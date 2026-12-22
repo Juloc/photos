@@ -237,16 +237,7 @@ public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, Sourc
 
     private async Task DeriveAsync(Guid asset, byte[] sha, string path, CancellationToken ct)
     {
-        try
-        {
-            var made = await ImageDerivatives.WebpAsync(path, DerivedCache.Sides, null, null, ct);
-            foreach (var (side, bytes) in made) await cache.WriteAsync(sha, side, null, bytes, ct);
-        }
-        catch (ImageRefusedException refused)
-        {
-            log.LogWarning("Asset {Asset} of a folder gets no derived files: {Reason}", asset, refused.Reason);
-            return;
-        }
+        if (await cache.MakeAsync(sha, path, null, null, ct) is { } refused) { log.LogWarning("Asset {Asset} of a folder gets no derived files: {Reason}", asset, refused); return; }
         await db.ExecAsync("update assets set derived_at = now() where id = $1", ct, asset);
     }
 

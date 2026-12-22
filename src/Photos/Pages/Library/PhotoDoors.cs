@@ -71,12 +71,14 @@ public static class PhotoDoors
         if (!scope.Allows(PhotoPermissions.Write)) { await errors.WriteAsync(ctx, Error.Forbidden(), caller); return Results.Empty; }
         var limit = await scope.Run(ctx.RequestServices.GetRequiredService<ReadUploadLimit>(), default, ct);
         if (!limit.Ok) { await errors.WriteAsync(ctx, limit.Error!, caller); return Results.Empty; }
-        var maxBytes = limit.Value;
+        var (maxBytes, room) = (limit.Value.MaxBytes, limit.Value.Room);
+        if (room <= 0) return Answer(ctx, wantsJson, 0, PhotoErrors.Of(PhotoErrors.InboxFull));
         var bodyCap = maxBytes * MaxFilesPerRequest + Slack;
         if (request.ContentLength > bodyCap) return Answer(ctx, wantsJson, 0, PhotoErrors.Of(PhotoErrors.TooLarge));
         if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } cap) cap.MaxRequestBodySize = bodyCap;
         request.Body = new LimitedBody(request.Body, bodyCap);
-        var root = ctx.RequestServices.GetRequiredService<OriginalsRoot>();
+        var inbox = ctx.RequestServices.GetRequiredService<Inbox>();
+        var cache = ctx.RequestServices.GetRequiredService<DerivedCache>();
         var upload = ctx.RequestServices.GetRequiredService<UploadPhoto>();
 
         var stored = 0;
@@ -105,13 +107,17 @@ public static class PhotoDoors
                 if (name != "file" || !(disposition.FileName.HasValue || disposition.FileNameStar.HasValue)) continue;
                 if (++files > MaxFilesPerRequest) { first ??= PhotoErrors.Of(PhotoErrors.Failed); break; }
                 var shown = HeaderUtilities.RemoveQuotes(disposition.FileNameStar).Value ?? HeaderUtilities.RemoveQuotes(disposition.FileName).Value;
-                var taken = await PhotoIntake.TakeAsync(section.Body, root, shown ?? "", maxBytes, ct);
-                if (!taken.Ok) { first ??= taken.Error; continue; }
+                if (room <= 0) { first ??= PhotoErrors.Of(PhotoErrors.InboxFull); break; }
+                var taken = await PhotoIntake.TakeAsync(section.Body, inbox, shown ?? "", Math.Min(maxBytes, room), ct);
+                if (!taken.Ok) { first ??= taken.Error!.Code == PhotoErrors.TooLarge && room < maxBytes ? PhotoErrors.Of(PhotoErrors.InboxFull) : taken.Error; continue; }
                 tmp = taken.Value.TmpPath;
-                var saved = await scope.Run(upload, files <= times.Length && FileTimes.FromMilliseconds(times[files - 1]) is { } at ? taken.Value with { FileTime = at } : taken.Value, ct);
+                // the small pictures are made now, from the copy on the data disk: the page shows the picture whatever the storage drive does
+                var draft = taken.Value with { Derived = await cache.MakeAsync(taken.Value.Sha256, tmp, null, null, ct) is null };
+                if (files <= times.Length && FileTimes.FromMilliseconds(times[files - 1]) is { } at) draft = draft with { FileTime = at };
+                var saved = await scope.Run(upload, draft, ct);
                 if (File.Exists(tmp)) File.Delete(tmp);       // moved, or a duplicate: the temporary file is never kept
                 tmp = "";
-                if (saved.Ok) stored++; else first ??= saved.Error;
+                if (saved.Ok) { stored++; if (!saved.Value.Duplicate) room -= draft.Bytes; } else first ??= saved.Error;
             }
             if (!tokenSeen) return Answer(ctx, wantsJson, 0, PhotoErrors.Of(PhotoErrors.None));
             if (stored == 0 && first is null) first = PhotoErrors.Of(PhotoErrors.None);

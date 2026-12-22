@@ -14,3 +14,6 @@ Versions follow SemVer. The version stands in `Directory.Build.props`.
 - Albums: a list of cards with cover, an album page, rename and delete (the photos stay), add from the viewer, choose the cover, download as a zip with the originals. A new menu group "Sammlungen" with albums, favourites and the bin.
 - Captions and tags are stored and shown in the viewer; an AI can set them.
 - Tools for an AI: search and read photos and albums, make, rename, fill and delete albums, favourites, tags, captions, bin and delete for good. Most changes can be undone.
+- Uploads no longer wait for the storage drive: a photo is stored on the server first, usable at once, and moved into your folder tree when the drive answers (checked by size and hash). "Picture sources" shows what waits. A limit (Settings, Fotos; 20 GB at first) and 5 GB of free room stop uploads before the server's disk is full.
+- A "delete for good" made by an AI can be restored for 7 days.
+
