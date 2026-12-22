@@ -75,7 +75,7 @@ public sealed class DeleteAlbumPage(ReadAlbum read, DeleteAlbum delete) : Page
 
 /// <summary>"Add to album" of the viewer: one of the person's albums, or a new one with its name.</summary>
 [Page("/p/{asset:guid}/albums", PhotoPermissions.Write, MaxBody = 4096)]
-public sealed class AddToAlbumPage(ReadViewer viewer, ListAlbums list, AddToAlbum add, CreateAlbum create) : Page
+public sealed class AddToAlbumPage(ReadAlbumChoices read, AddToAlbum add, CreateAlbum create) : Page
 {
     private Guid _asset;
     private Choice[] _choices = [];
@@ -83,12 +83,9 @@ public sealed class AddToAlbumPage(ReadViewer viewer, ListAlbums list, AddToAlbu
     public override async ValueTask Load(PageContext c)
     {
         _asset = c.RouteGuid("asset") ?? Guid.Empty;
-        var photo = await c.Run(viewer, _asset);
-        if (!photo.Ok) { c.Fail(photo.Error!); return; }
-        var albums = await c.Run(list, default);
+        var albums = await c.Run(read, _asset);
         if (!albums.Ok) { c.Fail(albums.Error!); return; }
-        var taken = photo.Value.Albums.Select(a => a.Id).ToHashSet();
-        _choices = [.. albums.Value.Where(a => a.Mine && !taken.Contains(a.Id)).Select(a => new Choice(a.Id.ToString(), "", Text: a.Title)), new Choice("", "albums.new")];
+        _choices = [.. albums.Value.Select(a => new Choice(a.Id.ToString(), "", Text: a.Title)), new Choice("", "albums.new")];
     }
 
     public override void Define(PageBody page) =>

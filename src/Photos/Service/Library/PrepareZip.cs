@@ -17,7 +17,8 @@ public sealed record ZipPlan(string? Title, Guid[] Assets);
 [NoTool("a tool answers with words only, never with files")]
 public sealed class PrepareZip : Service<ZipInput, ZipPlan>
 {
-    public const int Max = AlbumLimits.MaxPerAlbum;
+    /// <summary>The most pictures of an album, and of a choice (a form takes about a thousand fields).</summary>
+    public const int Max = AlbumLimits.MaxPerAlbum, MaxChosen = 1000;
 
     public override ServiceInfo Info => new(Op.Read, PhotoPermissions.Read);
 
@@ -41,7 +42,7 @@ public sealed class PrepareZip : Service<ZipInput, ZipPlan>
         else
         {
             var chosen = (c.In.Photos ?? []).Distinct().ToArray();
-            if (chosen.Length > Max) return PhotoErrors.Refused(PhotoErrors.ZipTooMany);
+            if (chosen.Length > MaxChosen) return PhotoErrors.Refused(PhotoErrors.ZipTooMany);
             var visible = (await c.Sql.QueryAsync("select distinct asset_id from visible_assets($1) where asset_id = any($2)", static r => r.GetGuid(0), c.Ct, c.UserId, chosen)).ToHashSet();
             assets = [.. chosen.Where(visible.Contains)];
         }

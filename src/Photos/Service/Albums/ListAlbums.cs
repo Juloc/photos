@@ -10,22 +10,29 @@ public sealed class ListAlbums : Service<None, IReadOnlyList<AlbumRow>>
 {
     public override ServiceInfo Info => new(Op.Read, PhotoPermissions.Read);
 
-    /// <summary>The list's columns, joined to the album <c>al</c> of the person $1; the pictures counted and shown are those <c>visible_assets</c> lets the person see.</summary>
-    internal const string Columns = """
-        select al.id, al.title, al.owner = $1, al.sort, count(li.id)::int, min(li.shown_at)::date, max(li.shown_at)::date, cov.asset, coalesce(cov.derived, false)
-        from albums al
-        left join album_items ai on ai.album = al.id
-        left join (visible_assets($1) v join library_items li on li.id = v.item_id) on li.id = ai.item
-        left join lateral (
-          select l2.asset, a2.derived_at is not null as derived
-          from album_items i2 join visible_assets($1) v2 on v2.item_id = i2.item join library_items l2 on l2.id = v2.item_id join assets a2 on a2.id = l2.asset
-          where i2.album = al.id order by (i2.item = al.cover) desc nulls last, l2.shown_at, l2.id limit 1) cov on true
+    /// <summary>
+    /// The query of the headers of the albums <c>al</c> that <paramref name="where"/> picks (it names the person, $1). The pictures counted and shown are those <c>visible_assets</c> lets the person see; they are gathered once for all
+    /// the albums, never once per album.
+    /// </summary>
+    internal static string Headers(string where) => $"""
+        with al as (select al.id, al.title, al.owner, al.sort, al.cover, al.created from albums al where {where}),
+        seen as materialized (
+          select ai.album, li.id as item, li.asset, li.shown_at from al
+          join album_items ai on ai.album = al.id
+          join library_items li on li.id = ai.item
+          where li.id in (select item_id from visible_assets($1))),
+        span as (select album, count(*)::int as photos, min(shown_at)::date as first, max(shown_at)::date as last, max(shown_at) as newest from seen group by album),
+        cov as (select distinct on (s.album) s.album, s.asset from seen s join al on al.id = s.album order by s.album, (s.item = al.cover) desc nulls last, s.shown_at, s.item)
+        select al.id, al.title, al.owner = $1, al.sort, coalesce(span.photos, 0), span.first, span.last, cov.asset, a.derived_at is not null
+        from al left join span on span.album = al.id left join cov on cov.album = al.id left join assets a on a.id = cov.asset
+        order by span.newest desc nulls last, al.created desc limit {AlbumLimits.MaxAlbums}
         """;
 
+    private static readonly string All = Headers(AlbumWrites.Seen);
+
     internal static AlbumRow Read(Npgsql.NpgsqlDataReader r) => new(r.GetGuid(0), r.GetString(1), r.GetBoolean(2), r.GetString(3), r.GetInt32(4),
-        r.IsDBNull(5) ? null : r.GetFieldValue<DateOnly>(5), r.IsDBNull(6) ? null : r.GetFieldValue<DateOnly>(6), r.IsDBNull(7) ? null : r.GetGuid(7), r.GetBoolean(8));
+        r.IsDBNull(5) ? null : r.GetFieldValue<DateOnly>(5), r.IsDBNull(6) ? null : r.GetFieldValue<DateOnly>(6), r.IsDBNull(7) ? null : r.GetGuid(7), !r.IsDBNull(7) && r.GetBoolean(8));
 
     protected override async ValueTask<Result<IReadOnlyList<AlbumRow>>> Run(Call<None> c) =>
-        await c.Sql.QueryAsync(Columns + " where " + AlbumWrites.Seen + " group by al.id, cov.asset, cov.derived order by max(li.shown_at) desc nulls last, al.created desc limit " + AlbumLimits.MaxAlbums,
-            Read, c.Ct, c.UserId);
+        await c.Sql.QueryAsync(All, Read, c.Ct, c.UserId);
 }

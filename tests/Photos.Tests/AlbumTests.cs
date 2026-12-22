@@ -248,7 +248,7 @@ public sealed class AlbumTests
         Assert.True((await request.Run(s.Kit.App.Services.GetRequiredService<RestoreAlbum>(), archived, default)).Ok);
         Assert.Equal(1, await s.Count("select count(*) from album_items where album = $1", album));
 
-        var many = Enumerable.Range(0, 3001).Select(_ => ("p", Guid.NewGuid().ToString())).ToArray();
+        var many = Enumerable.Range(0, 1001).Select(_ => ("p", Guid.NewGuid().ToString())).ToArray();
         Assert.Equal(HttpStatusCode.Conflict, (await s.Post("/zip", owner.Token, many)).StatusCode);
         var tooMany = await request.Run(s.Kit.App.Services.GetRequiredService<AddToAlbum>(), new AlbumPhotosInput(album, [.. Enumerable.Range(0, 201).Select(_ => Guid.NewGuid())]), default);
         Assert.Equal("invalid", tooMany.Error!.Code);

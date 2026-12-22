@@ -28,12 +28,14 @@ public sealed class ReadAlbum : Service<AlbumQuery, AlbumPageData>
         order by 7, 3, 1 limit $7
         """;
 
+    private static readonly string Header = ListAlbums.Headers("al.id = $2 and " + AlbumWrites.Seen);
+
     protected override async ValueTask<Result<AlbumPageData>> Run(Call<AlbumQuery> c)
     {
         var limit = Math.Clamp(c.In.Limit, 1, ReadTimeline.PageSize);
         var first = !TryAfter(c.In.After, out var place, out var shown, out var id);
         var batch = c.Sql.Batch();
-        var head = batch.Add(ListAlbums.Columns + " where al.id = $2 and " + AlbumWrites.Seen + " group by al.id, cov.asset, cov.derived", ListAlbums.Read, c.UserId, c.In.Album);
+        var head = batch.Add(Header, ListAlbums.Read, c.UserId, c.In.Album);
         var rows = batch.Add(Rows, static r => (Item: r.GetGuid(0), Row: new TimelineRow(r.GetGuid(1), r.GetDateTime(2), r.GetBoolean(3), r.GetBoolean(4), r.GetString(5)), Place: r.GetInt32(6)),
             c.UserId, c.In.Album, place, shown, id, first, limit + 1);
         await batch.RunAsync(c.Ct);
