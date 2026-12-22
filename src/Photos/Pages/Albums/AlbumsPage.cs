@@ -7,6 +7,8 @@ namespace Photos.Albums;
 
 /// <summary>Alben: every album the person sees as a card with its cover, how many pictures it holds and the years they span.</summary>
 [Page("/albums", PhotoPermissions.Read)]
+// every album on one page, a card each (at most 500, about 600 bytes a card): no pager until somebody has that many
+[Budget(Kb = 350)]
 public sealed class AlbumsPage(ListAlbums list) : Page
 {
     private IReadOnlyList<AlbumRow> _albums = [];
