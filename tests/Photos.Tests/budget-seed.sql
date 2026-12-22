@@ -11,6 +11,13 @@ with s as (
 ), files as (
   insert into asset_files (source, path, asset, bytes, modified, generation)
   select ('00000000-0000-7000-8003-' || lpad(to_hex(1 + s.g % 20), 12, '0'))::uuid, 'IMG_' || s.g || '.jpg', s.aid, 1000 + s.g, 0, 1 from s join a on a.id = s.aid where s.g % 5 = 0
+), al as (
+  insert into albums (id, owner, title)
+  select ('00000000-0000-7000-8004-' || lpad(to_hex(g), 12, '0'))::uuid, $1, 'Album ' || g from generate_series(1, 200) g returning id
+), li as (
+  insert into library_items (id, person, asset, favourite, deleted_at, file_name, shown_at)
+  select gen_random_uuid(), $1, s.aid, s.g % 17 = 0, case when s.g % 500 = 0 then now() - interval '2 days' end, 'IMG_' || s.g || '.jpg', s.t from s join a on a.id = s.aid returning id, file_name
 )
-insert into library_items (id, person, asset, favourite, deleted_at, file_name, shown_at)
-select gen_random_uuid(), $1, s.aid, s.g % 17 = 0, case when s.g % 500 = 0 then now() - interval '2 days' end, 'IMG_' || s.g || '.jpg', s.t from s join a on a.id = s.aid;
+insert into album_items (album, item, added_by, position)
+select ('00000000-0000-7000-8004-' || lpad(to_hex(case when n <= 3000 then 1 else 2 + (n % 199) end), 12, '0'))::uuid, li.id, $1, n
+from (select id, row_number() over (order by file_name)::int as n from li) li where n <= 6000 and exists (select 1 from al);
