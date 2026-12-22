@@ -6,6 +6,8 @@ using Base.Service;
 using Base.Ui;
 using Base.Web;
 using Base.Web.Settings;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Photos.Sources;
 
 namespace Photos;
 
@@ -64,6 +66,11 @@ public static class PhotosHost
         var definition = options is null ? Options : options(Options);
         builder.Services.AddSingleton<OriginalsRoot>(sp => OriginalsRoot.Resolve(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data"));
         builder.Services.AddSingleton<DerivedCache>(sp => new DerivedCache(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "cache")));
+        // folders read in place (decision 3): nothing here touches the drive; a test puts its own disk and time limit in before this
+        builder.Services.TryAddSingleton<SourceRoot>(sp => new SourceRoot(sp.GetRequiredService<IConfiguration>()["PHOTOS_SOURCES"] ?? SourceRoot.Mount));
+        builder.Services.TryAddSingleton<ISourceFs, DiskSourceFs>();
+        builder.Services.TryAddSingleton(new SourceGate(SourceGate.DefaultLimit));
+        builder.Services.AddSingleton<SourceAccess>();
         builder.Services.AddSingleton<IJobHandler, DeriveHandler>();       // kind "derive": the tile and the viewer copy of a new photo
         builder.Services.AddSingleton<IJobHandler, PurgeHandler>();        // kind "purge": the bin after 30 days and the files no library holds
         builder.Services.AddHostedService<PurgeSchedule>();               // queues the purge once a day
