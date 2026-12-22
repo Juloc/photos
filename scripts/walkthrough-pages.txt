@@ -3,15 +3,21 @@
 # "@start /path" names the page a signed-in person lands on when it is not "/" (an app whose home is elsewhere). "@behaviours" runs the behaviours of the start app's own pages (a list of rows with choosing, the head over a long list, a deferred part);
 # they are for the start app's pages, so an app with its own pages leaves it out (the base repository always runs them).
 /base/catalog
-# the photo library (this app): the timeline and its second page, the favourites, the upload page, the viewer of a photo with a tile that exists and one without a day, the bin, the question before a delete for good, the places that come later and the setting
-/?fav=1
+# the photo library (this app): the timeline and its second page, the favourites, the upload page, the viewer of a photo with a tile that exists and one without a day, the bin, the question before a delete for good, the albums, the map that comes later and the setting
+/favourites
 /upload
 /p/00000000-0000-7000-8001-000000000003
 /p/00000000-0000-7000-8001-000000000007
 /p/00000000-0000-7000-8001-000000000013
 /bin
 /p/00000000-0000-7000-8001-000000000017/delete
-/collections
+/albums
+/albums/new
+/albums/00000000-0000-7000-8004-000000000001
+/albums/00000000-0000-7000-8004-000000000003
+/albums/00000000-0000-7000-8004-000000000001/rename
+/albums/00000000-0000-7000-8004-000000000001/delete
+/p/00000000-0000-7000-8001-000000000003/albums
 /map
 /settings/photos
 # folders read in place: the sources with their states, adding one, the question before one is removed, a photo of a folder, one whose original is missing, and the plain pages of an original that cannot be read

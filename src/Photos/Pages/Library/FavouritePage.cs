@@ -16,7 +16,7 @@ public sealed class FavouritePage(SetFavourite set) : Page
     {
         var id = c.RouteGuid("asset") ?? Guid.Empty;
         var on = form.Get("on") == "1";
-        var result = await c.Run(set, new FavouriteInput(id, on));
+        var result = await c.Run(set, new FavouriteInput([id], on));
         if (!result.Ok) return PageResult.From(result.Error!);
         return PageResult.Redirect(RequestChecks.LocalOrNull(form.Get("next")) ?? "/p/" + id, on ? "photos.hint_favourite" : "photos.hint_unfavourite");
     }

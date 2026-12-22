@@ -1,18 +1,20 @@
 # Fotos
 
-Fotos is your family's own photo library, on your own server: upload photos in the browser or show the folders you already have, see them by day in a timeline, open one large, mark favourites, and put what you do not want into a bin that empties itself after 30 days.
+Fotos is your family's own photo library, on your own server: upload photos in the browser or show the folders you already have, see them by day in a timeline, gather them in albums, open one large, mark favourites, and put what you do not want into a bin that empties itself after 30 days.
 
 ## What it does
 
 - **Upload from any browser.** Choose several photos at once (JPEG, PNG, GIF or WebP). The same picture uploaded twice is stored once.
 - **The folders you already have.** Point Fotos at folders on your storage drive: their pictures show up in one person's library without being copied, and Fotos never writes, renames or deletes anything there. Press "Read now" to take in what is new. A renamed or moved file keeps its favourite mark, deleting in Fotos only hides a picture, and a sleeping or missing drive never counts as deleted pictures. For now JPEG, PNG, GIF and WebP; other files are counted.
 - **A timeline by day.** The newest photos first, a heading for every month, loaded in pages. The small pictures are made in the background; until a photo has its picture, a calm placeholder stands in its place.
-- **A viewer with the facts.** The day and time it was taken, the place as coordinates, the camera and the size, and the name of the file. Step to the newer or the older photo.
+- **Albums.** Make albums, put photos in from the viewer, pick a cover, and download an album as a zip with the originals. The photos stay in the library when an album goes. Sharing albums comes later.
+- **A viewer with the facts.** The day and time it was taken (for a picture without one: the time of its file, and it says so), its albums, tags and caption, the place as coordinates, the camera and the size, and the name of the file. Step to the newer or the older photo.
+- **Ask your AI.** An AI you connect can search by words and days, make and fill albums, set tags, captions and favourites, and move photos to the bin. It gets words only, never a picture or a coordinate, and every change waits for your yes unless you allow that kind.
 - **Favourites and a bin.** Mark photos you love; moving one to the bin can be undone, and after 30 days it is removed for good.
 - **Readable on disk.** What you upload lies in a plain folder tree (`2026/12/2026-12-09_15-42-07_ab12cd34.jpg`) that makes sense without the app, and are never changed.
 - **Use it like an app.** Install it on the home screen of your phone; it follows your light or dark setting and speaks German and English.
 
-Albums, sharing, import, search and a map come in later versions.
+Sharing, choosing several photos at once, search on the pages, import and a map come in later versions.
 
 ## Install
 

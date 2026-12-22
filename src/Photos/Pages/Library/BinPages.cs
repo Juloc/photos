@@ -15,11 +15,11 @@ public sealed class TrashPage(MoveToBin move) : Page
     public override async ValueTask<PageResult> Post(PageContext c, FormData form)
     {
         var id = c.RouteGuid("asset") ?? Guid.Empty;
-        var result = await c.Run(move, id);
+        var result = await c.Run(move, new PhotosInput([id]));
         if (!result.Ok) return PageResult.From(result.Error!);
         var next = RequestChecks.LocalOrNull(form.Get("next")) ?? "/";
         if (next.StartsWith("/p/" + id, StringComparison.Ordinal)) next = "/";
-        return PageResult.Redirect(next, result.Value ? "photos.hint_hidden" : "photos.hint_binned", action: new HintAction($"/p/{id}/restore", "common.undo", Post: true));
+        return PageResult.Redirect(next, result.Value.FromFolder ? "photos.hint_hidden" : "photos.hint_binned", action: new HintAction($"/p/{id}/restore", "common.undo", Post: true));
     }
 }
 
@@ -34,14 +34,14 @@ public sealed class RestorePage(RestoreFromBin restore) : Page
     public override async ValueTask<PageResult> Post(PageContext c, FormData form)
     {
         var id = c.RouteGuid("asset") ?? Guid.Empty;
-        var result = await c.Run(restore, id);
+        var result = await c.Run(restore, new PhotosInput([id]));
         return result.Ok ? PageResult.Redirect(RequestChecks.LocalOrNull(form.Get("next")) ?? "/p/" + id, "photos.hint_restored") : PageResult.From(result.Error!);
     }
 }
 
 /// <summary>The question before a photo of the bin is removed for good (it cannot be undone), and the post that does it. Only a photo that is in the caller's bin; anything else is 404.</summary>
 [Page("/p/{asset:guid}/delete", PhotoPermissions.Write, MaxBody = 4096)]
-public sealed class DeleteNowPage(DeleteNow delete) : Page
+public sealed class DeleteNowPage(DeleteForever delete) : Page
 {
     private Guid _id;
 
@@ -52,14 +52,14 @@ public sealed class DeleteNowPage(DeleteNow delete) : Page
 
     public override async ValueTask<PageResult> Post(PageContext c, FormData form)
     {
-        var result = await c.Run(delete, c.RouteGuid("asset") ?? Guid.Empty);
-        return result.Ok ? PageResult.Redirect("/bin", result.Value ? "photos.hint_hidden" : "photos.hint_deleted") : PageResult.From(result.Error!);
+        var result = await c.Run(delete, new PhotosInput([c.RouteGuid("asset") ?? Guid.Empty]));
+        return result.Ok ? PageResult.Redirect("/bin", result.Value.Hidden > 0 ? "photos.hint_hidden" : "photos.hint_deleted") : PageResult.From(result.Error!);
     }
 }
 
 /// <summary>The bin: the photos the person moved there, with the day they go for good (30 days after), a button to put each back and one to remove it now (after a question).</summary>
 [Page("/bin", PhotoPermissions.Read)]
-public sealed class BinPage(ReadBin read) : Page
+public sealed class BinPage(ListBin read) : Page
 {
     private IReadOnlyList<BinRow> _rows = [];
     private bool _canWrite;

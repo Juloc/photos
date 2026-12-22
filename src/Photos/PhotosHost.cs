@@ -43,8 +43,11 @@ public static class PhotosHost
         Places =
         [
             new("/", "nav.photos", "image", PhotoPermissions.Read),
-            new("/collections", "nav.collections", "grid", PhotoPermissions.Read),
             new("/map", "nav.map", "globe", PhotoPermissions.Read),
+            // the group "Sammlungen" (the heading stands above the places until another group starts, so it comes last)
+            new("/albums", "nav.albums", "grid", PhotoPermissions.Read) { NavGroup = "nav.collections" },
+            new("/favourites", "photos.favourites", "heart", PhotoPermissions.Read) { NavGroup = "nav.collections" },
+            new("/bin", "photos.bin", "trash", PhotoPermissions.Read) { NavGroup = "nav.collections" },
             new("/settings", "settings.title", "sliders", Permissions.Session, Foot: true),
             new("/sources", "sources.title", "folder", PhotoPermissions.Read, SettingsGroup: "settings.group.app", SubKey: "sources.place_sub"),
             new("/settings/photos", "settings.photos", "image", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.photos_sub"),
@@ -75,6 +78,7 @@ public static class PhotosHost
         builder.Services.AddSingleton<SourceFolders>();
         builder.Services.AddSingleton<SourceWalk>();
         builder.Services.AddSingleton<SourceReader>();
+        builder.Services.AddSingleton<ZipDownload>();                       // the zip download: made while it is sent
         builder.Services.AddSingleton(sp => new SourceTemp(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "tmp-sources")));
         builder.Services.AddSingleton<IJobHandler, SourceReadHandler>();    // kind "source": reads a folder, part by part
         builder.Services.AddSingleton<IJobHandler, SourceFoldersHandler>(); // kind "folders": which folders can be chosen, when a person asks

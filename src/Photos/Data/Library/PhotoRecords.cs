@@ -1,7 +1,11 @@
 namespace Photos.Library;
 
 /// <summary>A picture that the upload door has written to a temporary file in the originals folder and checked (its first bytes, its size, its facts); not yet stored. <see cref="Sha256"/> is the hash of the whole file.</summary>
-public sealed record PhotoDraft(string TmpPath, byte[] Sha256, long Bytes, string MediaType, int Width, int Height, int? Orientation, DateTime? TakenLocal, TimeSpan? Offset, double? Latitude, double? Longitude, string? Camera, string? Lens, string FileName);
+public sealed record PhotoDraft(string TmpPath, byte[] Sha256, long Bytes, string MediaType, int Width, int Height, int? Orientation, DateTime? TakenLocal, TimeSpan? Offset, double? Latitude, double? Longitude, string? Camera, string? Lens, string FileName)
+{
+    /// <summary>The time of the person's file as the browser told it; it counts only for a picture without a day taken.</summary>
+    public DateTimeOffset? FileTime { get; init; }
+}
 
 /// <summary>The facts an asset row holds of a picture, from an upload or from a file of a folder.</summary>
 public sealed record AssetFacts(byte[] Sha256, long Bytes, string MediaType, int Width, int Height, int? Orientation, DateTime? TakenLocal, TimeSpan? Offset, double? Latitude, double? Longitude, string? Camera, string? Lens)
@@ -23,7 +27,18 @@ public sealed record Neighbour(Guid Asset, bool Derived);
 
 /// <summary>Everything the viewer shows of one photo: the facts, the favourite mark, the neighbours in the order of the timeline and the place in its day.</summary>
 public sealed record ViewerData(Guid Asset, DateTime ShownAt, bool DayKnown, bool Favourite, bool Derived, string FileName, string MediaType, long Bytes, int? Width, int? Height,
-    double? Lat, double? Lon, string? Camera, string? Lens, int PositionInDay, int CountInDay, IReadOnlyList<Neighbour> Newer, IReadOnlyList<Neighbour> Older, string? Folder, bool HasOriginal);
+    double? Lat, double? Lon, string? Camera, string? Lens, int PositionInDay, int CountInDay, IReadOnlyList<Neighbour> Newer, IReadOnlyList<Neighbour> Older, string? Folder, bool HasOriginal)
+{
+    public string Caption { get; init; } = "";
+    public IReadOnlyList<string> Tags { get; init; } = [];
+    public IReadOnlyList<ViewerAlbum> Albums { get; init; } = [];
+
+    /// <summary>No day taken: the day shown is the time of the file.</summary>
+    public bool DayFromFile { get; init; }
+}
+
+/// <summary>An album that holds the picture of the viewer: <see cref="Mine"/> may be changed, <see cref="Cover"/> says the picture is its chosen cover.</summary>
+public sealed record ViewerAlbum(Guid Id, string Title, bool Mine, bool Cover);
 
 /// <summary>One photo in the bin: when it went in (it is removed 30 days later). One of a folder is then only hidden: the file stays.</summary>
 public sealed record BinRow(Guid Asset, DateTimeOffset DeletedAt, bool Derived, bool FromFolder);
@@ -33,6 +48,9 @@ public sealed record OpenedPhoto(Guid Asset, string? Path, string MediaType, byt
 {
     /// <summary>For a picture without a path in the tree: where the person's own sources have it now.</summary>
     public IReadOnlyList<SourcePlace> Places { get; init; } = [];
+
+    /// <summary>Where the picture stands in the timeline of the person whose row it is.</summary>
+    public DateTime ShownAt { get; init; }
 }
 
 /// <summary>A file of a source folder as it was read: its path below the folder, its size and its last write time (ticks).</summary>

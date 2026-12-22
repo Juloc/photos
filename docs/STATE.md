@@ -8,6 +8,8 @@ This repository starts on 22 December 2026 from the state of the app at that day
 
 - Folders read in place (step 2, the folder part): `/sources`, the page "Picture sources", the reading job, two tools. No timed reading, no video or HEIC.
 
+- Albums, tags, captions, zip download and the first tools for an AI (step 3 without sharing and choosing). Members of an album are prepared in the data and in `visible_assets`, no service adds one; choosing several pictures, ordering by hand, search and caption/tag editing have no page yet.
+
 ## Next
 
 - Rest of step 2 of [PLAN.md](PLAN.md): the start page on the base's `PhotoGrid`, `YearRail` and `MemoryRow`, the viewer as a dark stage.
@@ -15,4 +17,5 @@ This repository starts on 22 December 2026 from the state of the app at that day
 ## Base parts waited for
 
 - `PhotoGrid`, `YearRail`, `MemoryRow` (base decision 920); sound, video and HEIC as file kinds and derived pictures the browser may keep, `FileAnswer.Keep` (base decision 921). Keep a derived picture one day at most: a browser may show it that long after a share ended.
+- Base has no card shape for a landscape or square picture (`MediaCard` knows 2:3 and 3:4), and the walkthrough has no way to give rows real files.
 - Still missing: a daily job without a hosted service of the app; upload in parts; a still picture of a video; the dark stage (shared with Files).

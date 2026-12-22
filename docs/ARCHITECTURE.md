@@ -40,7 +40,8 @@ OPS-01 is a guide: the second mount `/originals` is decision 1 in `docs/DECISION
 - `assets`: id, sha256 (unique), path, kind (photo, video, live), media type, bytes, width, height, duration, taken_at (UTC) + offset, lat, lon, camera, lens, orientation, live_pair (the video of a Live Photo), created.
 - `library_items`: person, asset (unique pair), favourite, archived, locked, deleted_at, caption, edit (rotate, crop, mirror as JSON), day and place overrides, source (upload, device, import, partner), added_at. Built in core 1: favourite, deleted_at, edit, source, added_at, plus `file_name` (the name at upload) and `shown_at` (where the photo stands in the timeline: the day taken by the camera's clock, else the day it was added); the rest joins with its slice.
 - Built in core 1 on `assets` besides the fields above: `taken_local` (the camera's clock, no zone), `taken_offset` (minutes), `derived_at` (set when the tile and the viewer copy exist: the page draws a placeholder until then). `visible_assets(person)` is an SQL function over the person's own live library rows.
-- `albums`, `album_items`, `album_members` (role: view, add), `album_comments` (text or heart, on the album or one photo), `album_links` (token SHA-256 hashed, ends_at, allow_upload, strip_place, revoked_at; step-up to create).
+- `albums`, `album_items` (the library row of who added it, so a binned or hidden picture leaves the album), `album_members` (role: view, add; prepared, no service adds one yet), `album_comments` (text or heart, on the album or one photo), `album_links` (token SHA-256 hashed, ends_at, allow_upload, strip_place, revoked_at; step-up to create).
+- Built with the albums: `library_items.caption` and `tags` (text[], the words of a person on their own row; this replaces the `tags` and `asset_tags` tables), `day_from_file`, `undo_steps` (what a tool call changed, so its Undo can put it back).
 - `partner_shares`: from, to, since day, only photos of chosen people (later, needs faces), auto-save into the partner's library.
 - `share_rules`: owner, when (album, later a person), then (add to album, share with partner).
 - `family_library`: the shared family library as a special album that every member of the family group may fill and see.
@@ -65,7 +66,7 @@ The person puts the zips of the export into `/originals/_import/`, so a large li
 
 ## Pages (server-written, base components)
 
-Start `/` = Fotos: memories and the timeline (the base's `PhotoGrid` and `YearRail`). Viewer `/p/{asset}` (swipe by script, facts, actions). Sammlungen `/collections`, album `/albums/{id}`, sharing `/sharing`, backup and import `/backup`, search `/search`, bin, archive, locked (`StepUp`), settings via the base settings menu. The frame is the base's.
+Start `/` = Fotos: memories and the timeline (the base's `PhotoGrid` and `YearRail`). Viewer `/p/{asset}` (swipe by script, facts, actions). Sammlungen (a group of the side menu: `/albums`, `/favourites`, `/bin`), album `/albums/{id}`, sharing `/sharing`, backup and import `/backup`, search `/search`, bin, archive, locked (`StepUp`), settings via the base settings menu. The frame is the base's.
 
 ## Search
 

@@ -3,6 +3,7 @@ using Base.Data;
 using Base.Web;
 using Base.Web.Files;
 using Base.Web.Images;
+using Base.Service;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Photos.Library;
@@ -14,20 +15,27 @@ namespace Photos.Sources;
 /// is the only place where anything is marked as missing. Only files whose size or time changed are read; a file is taken through the gate into a copy in the data folder, from which its facts and small pictures are made as for an upload, and
 /// that copy is removed at once. Nothing below the sources root is ever written, renamed or deleted.
 /// </summary>
-public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, SourceWalk walk, DerivedCache cache, Jobs jobs, JobRuns runs, TimeProvider clock, SourceTemp temp, ILogger<SourceReader> log)
+public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, SourceWalk walk, DerivedCache cache, Jobs jobs, JobRuns runs, TimeProvider clock, Zones zones, SourceTemp temp, ILogger<SourceReader> log)
 {
     public const string LookStep = "look", ReadStep = "read";
 
     private static readonly TimeSpan Lot = TimeSpan.FromSeconds(20);
     private const int LotFiles = 200;
 
-    private sealed record Source(Guid Id, Guid Person, string Folder, string Phase, int Generation, long Run, int Approved);
+    private sealed record Source(Guid Id, Guid Person, string Folder, string Phase, int Generation, long Run, int Approved, TimeZoneInfo Zone);
     private sealed record Todo(string Path, long Bytes, long Modified);
 
     public async Task RunAsync(SourceJob job, CancellationToken ct)
     {
-        var rows = await db.QueryAsync("select person, folder, phase, run_id, approved_missing from sources where id = $1 and generation = $2 and state = 'reading'",
-            r => new Source(job.Source, r.GetGuid(0), r.GetString(1), r.GetString(2), job.Generation, r.IsDBNull(3) ? 0 : r.GetInt64(3), r.GetInt32(4)), ct, job.Source, job.Generation);
+        // the zone of the person whose library the folder fills: a file's time is shown as their clock would say it
+        var rows = await db.QueryAsync($$"""
+            select s.person, s.folder, s.phase, s.run_id, s.approved_missing,
+                   (select value #>> '{}' from user_settings where user_id = s.person and key = '{{Zones.Key}}'),
+                   (select value #>> '{}' from user_settings where user_id = s.person and key = '{{Zones.DeviceKey}}')
+            from sources s where s.id = $1 and s.generation = $2 and s.state = 'reading'
+            """,
+            r => new Source(job.Source, r.GetGuid(0), r.GetString(1), r.GetString(2), job.Generation, r.IsDBNull(3) ? 0 : r.GetInt64(3), r.GetInt32(4),
+                zones.Known(r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6)) ?? zones.Default), ct, job.Source, job.Generation);
         if (rows.Count == 0) return;                            // removed, ended or read anew meanwhile
         var source = rows[0];
         try
@@ -65,6 +73,12 @@ public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, Sourc
             // unchanged: the same path, size and time. A file that was marked as missing and is back is missing no more.
             await tx.ExecAsync("update source_found f set state = 'same' from asset_files a where f.source = $1 and a.source = $1 and a.path = f.path and a.bytes = f.bytes and a.modified = f.modified", ct, source.Id);
             await tx.ExecAsync("update asset_files a set missing_since = null from source_found f where a.source = $1 and f.source = $1 and f.path = a.path and f.bytes = a.bytes and f.modified = a.modified and a.missing_since is not null", ct, source.Id);
+            // an unchanged picture without a day taken that still stands at the day it was added (read by an earlier version) moves to the time of its file
+            await tx.ExecAsync("""
+                update library_items li set shown_at = (to_timestamp((a.modified - 621355968000000000) / 10000000.0) at time zone $3), day_from_file = true
+                from asset_files a join source_found f on f.source = a.source and f.path = a.path and f.bytes = a.bytes and f.modified = a.modified join assets s on s.id = a.asset
+                where a.source = $1 and li.person = $2 and li.asset = a.asset and li.source = 'folder' and not li.day_from_file and s.taken_local is null and a.modified between $4 and $5
+                """, ct, source.Id, source.Person, source.Zone.Id, FileTimes.OldestTicks, clock.GetUtcNow().AddDays(2).UtcTicks);
             var kinds = string.Join(",", seen.Unsupported.OrderByDescending(u => u.Value).ThenBy(u => u.Key, StringComparer.Ordinal).Take(8).Select(u => $"{u.Key}:{u.Value}"));
             await tx.ExecAsync("update sources set phase = 'read', unsupported = $2, unsupported_kinds = $3, skipped = $4, unlisted = $5, truncated = $6 where id = $1", ct,
                 source.Id, seen.Unsupported.Values.Sum(), kinds, seen.Skipped, seen.Unlisted.ToArray(), seen.Truncated);
@@ -210,10 +224,11 @@ public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, Sourc
                 on conflict (source, path, asset) do update set bytes = excluded.bytes, modified = excluded.modified, missing_since = null
                 """, ct, source.Id, file.Path, asset, file.Bytes, file.Modified, source.Generation);
             // a row that is there (in the timeline, in the bin, hidden) stays as it is: a read never brings back what a person put away
+            var (shownAt, fromFile) = PhotoWrites.ShownAt(existing.Count == 1 ? existing[0].Taken : facts.TakenLocal, FileTimes.Wall(FileTimes.FromTicks(file.Modified), source.Zone, now), now);
             var added = await tx.ExecAsync("""
-                insert into library_items (id, person, asset, file_name, shown_at, added_at, source) values ($1, $2, $3, $4, $5, $6, 'folder')
+                insert into library_items (id, person, asset, file_name, shown_at, added_at, source, day_from_file) values ($1, $2, $3, $4, $5, $6, 'folder', $7)
                 on conflict (person, asset) do nothing
-                """, ct, Guid.CreateVersion7(), source.Person, asset, FileNames.Clean(Path.GetFileName(file.Path)), PhotoWrites.ShownAt(existing.Count == 1 ? existing[0].Taken : facts.TakenLocal, now), now);
+                """, ct, Guid.CreateVersion7(), source.Person, asset, FileNames.Clean(Path.GetFileName(file.Path)), shownAt, now, fromFile);
             if (added == 1) await tx.ExecAsync("update sources set added = added + 1 where id = $1", ct, source.Id);
             await tx.CommitAsync(ct);
             return (asset, derived);

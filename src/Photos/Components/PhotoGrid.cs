@@ -9,6 +9,9 @@ namespace Photos.Library;
 /// </summary>
 public sealed class PhotoGrid(IReadOnlyList<TimelineRow> rows) : IComponent
 {
+    /// <summary>Headings for every month and day; false for pictures in an order of their own (an album sorted by hand).</summary>
+    public bool Headings { get; init; } = true;
+
     private static readonly Attr Loading = Attr.Of("loading"), Decoding = Attr.Of("decoding");
 
     public void Write(ref Html h)
@@ -20,18 +23,18 @@ public sealed class PhotoGrid(IReadOnlyList<TimelineRow> rows) : IComponent
         var open = false;
         foreach (var row in rows)
         {
-            var d = DateOnly.FromDateTime(row.ShownAt);
+            var d = Headings ? DateOnly.FromDateTime(row.ShownAt) : DateOnly.MinValue;
             if (day != d)
             {
                 if (open) { h.Close(Tag.Div); h.Close(Tag.Section); }
-                if (month != (d.Year, d.Month))
+                if (Headings && month != (d.Year, d.Month))
                 {
                     month = (d.Year, d.Month);
                     h.Open(Tag.H2); h.Class("ph-month"u8); h.T("month." + d.Month.ToString(CultureInfo.InvariantCulture), ("year", d.Year.ToString(CultureInfo.InvariantCulture))); h.Close(Tag.H2);
                 }
                 day = d;
                 h.Open(Tag.Section); h.Class("ph-day"u8);
-                h.Open(Tag.H3); h.Class("ph-day-head"u8); h.ShortDate(d); h.Close(Tag.H3);
+                if (Headings) { h.Open(Tag.H3); h.Class("ph-day-head"u8); h.ShortDate(d); h.Close(Tag.H3); }
                 h.Open(Tag.Div); h.Class("ph-grid"u8);
                 open = true;
             }
