@@ -1,0 +1,10 @@
+-- Rows for the page budget test (PageBudgetTests): run once, before the pages are asked, with the id of the test person as $1. ONE statement (it runs as a prepared command).
+-- Made-up data only (SEC-06): 10 000 photos of the person, no file behind them (the tiles are placeholders), a few of them in the bin.
+with s as (
+  select g, ('00000000-0000-7000-8001-' || lpad(to_hex(g), 12, '0'))::uuid as aid, timestamp '2026-12-01 12:00' - g * interval '15 minutes' as t from generate_series(1, 10000) g
+), a as (
+  insert into assets (id, sha256, path, media_type, bytes, width, height, taken_local)
+  select aid, sha256(('seed-' || g)::text::bytea), 'undated/seed' || g || '.jpg', 'image/jpeg', 1000 + g, 4032, 3024, t from s returning id
+)
+insert into library_items (id, person, asset, favourite, deleted_at, file_name, shown_at)
+select gen_random_uuid(), $1, s.aid, s.g % 17 = 0, case when s.g % 500 = 0 then now() - interval '2 days' end, 'IMG_' || s.g || '.jpg', s.t from s join a on a.id = s.aid;

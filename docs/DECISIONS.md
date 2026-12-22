@@ -1,0 +1,8 @@
+# Decisions
+
+One line each, with its reason. A GUIDE point of base this app does not follow is written here (base RULES.md, decision 728).
+
+1. **Originals live on a second mount `/originals`** (OPS-01 names two volumes): a photo library does not fit on a system disk and must stay readable without the app; without a mount the app uses `/data/originals`. The Compose file declares a named volume `originals` at `/originals` (no variables, OPS-02); a storage drive is mounted there instead of that volume.
+2. **Originals are stored once by SHA-256 and never changed**; edits, day and place changes are rows, derived files follow them: duplicates cost nothing and the folder tree stays the truth.
+3. **Existing folders are read in place, read-only**: a second copy would double the space, and a library that already has its order keeps it. The app never writes, renames or deletes there; removing such a picture hides it.
+4. **A sleeping storage drive is never woken by the app itself**: folders are read only when the drive is awake or a person asks, with a time limit, and the app starts without them.

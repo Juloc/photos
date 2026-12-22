@@ -1,0 +1,42 @@
+# Fotos
+
+Fotos is your family's own photo library, on your own server: upload photos in the browser and see them by day in a timeline, open one large, mark favourites, and put what you do not want into a bin that empties itself after 30 days.
+
+## What it does
+
+- **Upload from any browser.** Choose several photos at once (JPEG, PNG, GIF or WebP). The same picture uploaded twice is stored once.
+- **A timeline by day.** The newest photos first, a heading for every month, loaded in pages. The small pictures are made in the background; until a photo has its picture, a calm placeholder stands in its place.
+- **A viewer with the facts.** The day and time it was taken, the place as coordinates, the camera and the size, and the name of the file. Step to the newer or the older photo.
+- **Favourites and a bin.** Mark photos you love; moving one to the bin can be undone, and after 30 days it is removed for good.
+- **Readable on disk.** Your originals lie in a plain folder tree (`2026/12/2026-12-09_15-42-07_ab12cd34.jpg`) that makes sense without the app, and are never changed.
+- **Use it like an app.** Install it on the home screen of your phone; it follows your light or dark setting and speaks German and English.
+
+Albums, sharing, import, search and a map come in later versions.
+
+## Install
+
+You need Docker with Compose. In the folder of this repository:
+
+```bash
+docker compose up -d --build
+```
+
+```bash
+docker compose logs app
+```
+
+Open `http://localhost:8080`. At the first start the setup asks for the setup code from the log, then creates the first account (password, authenticator app, recovery codes). The largest photo of an upload is a setting (Settings, Fotos; 200 MB at first).
+
+For anything but this machine, put a reverse proxy with HTTPS in front and set its address in the app (Settings, Installation, trusted proxies).
+
+**Your photos:** the originals are in the volume `originals` (mounted at `/originals`). To keep them on a disk of your own, mount that folder there in place of the volume. Derived pictures (the small copies) are rebuilt when missing and need no backup.
+
+**Update:** get the new version of the repository and run `docker compose up -d --build` again; the database is brought up to date at the start.
+
+**Backup:** back up the volumes `db` (the database), `originals` (your photos) and `data` (the server's key file).
+
+## More
+
+- Working on Fotos: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md); the plan and the structure: [docs/PLAN.md](docs/PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+- The rules of the app family: [base/RULES.md](base/RULES.md)

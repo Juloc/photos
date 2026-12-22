@@ -1,0 +1,36 @@
+using Base.Core;
+
+namespace Photos.Library;
+
+/// <summary>The two permissions of the library (SEC-03): a member reads and writes their own photos; the role admin holds both and names none.</summary>
+public static class PhotoPermissions
+{
+    public const string Read = "photos.read", Write = "photos.write";
+}
+
+/// <summary>The one setting of this slice and what follows from it (OPS-03): the largest picture of an upload, in megabytes.</summary>
+public static class PhotoLimits
+{
+    public const string MaxMbKey = "photos.max_mb";
+    public const int DefaultMaxMb = 200, MaxMbLimit = 4096;
+
+    /// <summary>Megabytes as bytes (a megabyte is 1024 x 1024 bytes).</summary>
+    public static long Bytes(int mb) => mb * 1024L * 1024L;
+
+    /// <summary>The largest upload from the stored text of the setting (a JSON number), the default when it is missing or wrong.</summary>
+    public static long MaxBytes(string? storedJson) =>
+        Bytes(int.TryParse(storedJson, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var mb) && mb >= 1 && mb <= MaxMbLimit ? mb : DefaultMaxMb);
+}
+
+/// <summary>The stable codes of what can go wrong with a photo (CODE-04); each has a text <c>err.&lt;code&gt;</c>.</summary>
+public static class PhotoErrors
+{
+    public const string TooLarge = "photos.too_large", Empty = "photos.empty", NotAPicture = "photos.not_a_picture", Unreadable = "photos.unreadable", Failed = "photos.failed", None = "photos.none", Busy = "photos.busy";
+
+    public static Error Of(string code) => code switch
+    {
+        TooLarge => new(ErrorKind.TooLarge, code, "The picture is larger than this server takes."),
+        Busy => new(ErrorKind.TooMany, code, "Too many uploads at once.", RetryAfter: 5),
+        _ => Error.Invalid(code, "The file could not be taken as a picture."),
+    };
+}

@@ -1,0 +1,117 @@
+using Base.Accounts;
+using Photos.Library;
+using Base.Core;
+using Base.Data;
+using Base.Service;
+using Base.Ui;
+using Base.Web;
+using Base.Web.Settings;
+
+namespace Photos;
+
+/// <summary>
+/// The photo library's part of an app on 1.0: its definition (id, name, roles with their permissions, migrations) and the four calls of the base. Everything else (the data sources,
+/// the accounts, the door, the guard, the headers, the texts and files) is the base's.
+/// </summary>
+public static class PhotosHost
+{
+    public const string AppIdValue = "photos";
+
+    public static MigrationSet Migrations => MigrationSet.FromAssembly(typeof(PhotosHost).Assembly, "photos");
+
+    /// <summary>The app's definition. The roles and their permissions are the one table of SEC-03; the role "admin" holds every permission and names none.</summary>
+    public static BaseAppOptions Options => new(AppIdValue, "Fotos", typeof(PhotosHost).Assembly)
+    {
+        Migrations = [Migrations],
+        Description = new Localized("The family's own photo library: upload, timeline, viewer, favourites and a bin.", "Die eigene Fotobibliothek der Familie: Hochladen, Zeitleiste, Ansicht, Favoriten und ein Papierkorb."),
+        Icon = "image",
+        // the derived files and the nightly purge are jobs that survive a restart (decision 734)
+        UsesJobs = true,
+        // the doors that are no page and no service (SEC-03): the upload of the browser and the files of a photo, each behind the session
+        RawDoors =
+        [
+            new("POST", PhotoDoors.UploadPath, DoorProof.Session),
+            new("GET", PhotoDoors.TilePattern, DoorProof.Session),
+            new("GET", PhotoDoors.ViewPattern, DoorProof.Session),
+            new("GET", PhotoDoors.OriginalPattern, DoorProof.Session),
+        ],
+        // the one setting of this slice: the largest photo of an upload, in megabytes (OPS-03)
+        Settings = [SettingRule.Int(PhotoLimits.MaxMbKey, SettingScope.Instance, 1, PhotoLimits.MaxMbLimit)],
+        // the menu: the places of the family (ARCHITECTURE "Pages"), and the settings at the foot (and in the person menu)
+        Places =
+        [
+            new("/", "nav.photos", "image", PhotoPermissions.Read),
+            new("/collections", "nav.collections", "grid", PhotoPermissions.Read),
+            new("/map", "nav.map", "globe", PhotoPermissions.Read),
+            new("/settings", "settings.title", "sliders", Permissions.Session, Foot: true),
+            new("/settings/photos", "settings.photos", "image", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.photos_sub"),
+        ],
+        Roles =
+        [
+            new(Roles.Admin, new Localized("Administrator", "Administration")),
+            new("member", new Localized("Member", "Mitglied"), [PhotoPermissions.Read, PhotoPermissions.Write]),
+        ],
+    };
+
+    /// <summary>
+    /// Makes the app. The connection string comes from the setting BASE_DB. <paramref name="configure"/> lets a test change the host (for example the test server); <paramref name="options"/> lets it
+    /// change the app's definition.
+    /// </summary>
+    public static WebApplication Build(string[] args, Action<WebApplicationBuilder>? configure = null, Func<BaseAppOptions, BaseAppOptions>? options = null)
+    {
+        var builder = WebApplication.CreateSlimBuilder(args);
+        configure?.Invoke(builder);
+        var definition = options is null ? Options : options(Options);
+        builder.Services.AddSingleton<OriginalsRoot>(sp => OriginalsRoot.Resolve(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data"));
+        builder.Services.AddSingleton<DerivedCache>(sp => new DerivedCache(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "cache")));
+        builder.Services.AddSingleton<IJobHandler, DeriveHandler>();       // kind "derive": the tile and the viewer copy of a new photo
+        builder.Services.AddSingleton<IJobHandler, PurgeHandler>();        // kind "purge": the bin after 30 days and the files no library holds
+        builder.Services.AddHostedService<PurgeSchedule>();               // queues the purge once a day
+        builder.AddBase(definition);
+        var app = builder.Build();
+        app.UseBase();
+        app.MapBase();
+        app.MapPhotoDoors();
+        return app;
+    }
+
+    /// <summary>Brings the schema up to date, writes the setup code to the log while there is no account, then starts.</summary>
+    public static async Task StartAsync(WebApplication app)
+    {
+        await app.StartBaseAsync();
+        await app.StartAsync();
+    }
+}
+
+public static class PhotosProgram
+{
+    public static async Task Main(string[] args)
+    {
+        // two helpers for scripts/measure.sh, throwaway data only: a person with a real password hash and known one-time codes, and the code of the moment for a made-up secret
+        if (args is ["seed-person", var name, var password, var secret, var recoveryPrefix, var count]) { await PhotosTools.SeedPersonAsync(name, password, secret, recoveryPrefix, int.Parse(count)); return; }
+        if (args is ["code", var key]) { Console.WriteLine(PhotosTools.CodeNow(key)); return; }
+
+        var app = PhotosHost.Build(args);
+        await PhotosHost.StartAsync(app);
+        await app.WaitForShutdownAsync();
+    }
+}
+
+/// <summary>
+/// What scripts/measure.sh needs to sign in for real: a person whose password is hashed by the base's own hasher, a made-up authenticator secret, and many one-time recovery
+/// codes (a code of the app works once per 30 seconds, so a measurement of twenty sign-ins could not use it). Never a real person: the values come from the script.
+/// </summary>
+internal static class PhotosTools
+{
+    public static async Task SeedPersonAsync(string name, string password, string secret, string recoveryPrefix, int count)
+    {
+        var app = PhotosHost.Build([]);
+        await app.StartBaseAsync();
+        var users = app.Services.GetRequiredService<UserStore>();
+        var hasher = app.Services.GetRequiredService<PasswordHasher>();
+        var codes = Enumerable.Range(1, count).Select(i => RecoveryCodes.Hash($"{recoveryPrefix}-{i:0000}"));
+        await users.CreateAsync(name, await hasher.HashAsync(password), secret, confirmed: true, codes, [Roles.Admin], replacePending: false);
+    }
+
+    public static string CodeNow(string secret) => Totp.Hotp(Base32.Decode(secret), TimeProvider.System.GetUtcNow().ToUnixTimeSeconds() / Totp.StepSeconds);
+}
