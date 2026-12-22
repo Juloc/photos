@@ -170,7 +170,7 @@ internal sealed partial class SourceKit : IAsyncDisposable
                 var name = Path.GetRelativePath(Root, info.FullName);
                 if (info.LinkTarget is { } target) lines.Add($"{name} -> {target}");
                 else if (info is DirectoryInfo) { lines.Add($"{name}/ {info.LastWriteTimeUtc.Ticks}"); Walk(info.FullName); }
-                else lines.Add($"{name} {((FileInfo)info).Length} {info.LastWriteTimeUtc.Ticks} {File.GetUnixFileMode(info.FullName)} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(info.FullName)))}");
+                else lines.Add($"{name} {((FileInfo)info).Length} {info.LastWriteTimeUtc.Ticks} {(OperatingSystem.IsWindows() ? 0 : (int)File.GetUnixFileMode(info.FullName))} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(info.FullName)))}");
             }
         }
         Walk(Root);
