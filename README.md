@@ -32,7 +32,7 @@ Open `http://localhost:8080`. At the first start the setup asks for the setup co
 
 For anything but this machine, put a reverse proxy with HTTPS in front and set its address in the app (Settings, Installation, trusted proxies).
 
-**Your photos:** the originals are in the volume `originals` (mounted at `/originals`). To keep them on a disk of your own, mount that folder there in place of the volume. Derived pictures (the small copies) are rebuilt when missing and need no backup.
+**Your photos:** the originals are in the volume `originals` (mounted at `/originals`). To keep them on a disk of your own, mount that folder there in place of the volume, before the first upload or with everything that is in the old one, the hidden file `.photos-tree` included (without it Fotos takes the new folder for a missing drive and writes nothing into it). New photos wait in the data volume until the drive takes them, so back up `data` too. Derived pictures (the small copies) are rebuilt when missing and need no backup.
 
 **Folders you already have:** Fotos can show the pictures of existing folders without copying them. Mount each folder below `/sources`, read only, in `docker-compose.yml`:
 
