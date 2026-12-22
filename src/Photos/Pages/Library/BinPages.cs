@@ -59,7 +59,7 @@ public sealed class DeleteNowPage(DeleteForever delete) : Page
 
 /// <summary>The bin: the photos the person moved there, with the day they go for good (30 days after), a button to put each back and one to remove it now (after a question).</summary>
 [Page("/bin", PhotoPermissions.Read)]
-public sealed class BinPage(ReadBin read) : Page
+public sealed class BinPage(ListBin read) : Page
 {
     private IReadOnlyList<BinRow> _rows = [];
     private bool _canWrite;
