@@ -126,7 +126,7 @@ public sealed class GoogleImporter(NpgsqlDataSource db, SourceAccess access, Der
         var listed = await db.QueryAsync("select count(*) from import_zips where person = $1", static r => r.GetInt64(0), ct, import.Person);
         if (listed[0] == 0)
         {
-            await runs.StepAsync(import.Run, "list", "running", ct);
+            await runs.StepAsync(import.Run, "zips", "running", ct);
             var zips = await access.ZipsAsync(import.Folder, MaxZips, ct) ?? throw new Pause("unreachable");
             if (zips.Count == 0) throw new Stop("no_zips");
             await db.ExecAsync("insert into import_zips (person, name, bytes, modified) select $1, t.name, t.bytes, t.modified from unnest($2::text[], $3::bigint[], $4::bigint[]) as t(name, bytes, modified) on conflict do nothing", ct,
@@ -143,7 +143,7 @@ public sealed class GoogleImporter(NpgsqlDataSource db, SourceAccess access, Der
                 var folders = await db.QueryAsync("select distinct folder from import_entries where person = $1", static r => r.GetString(0), ct, import.Person);
                 if (folders.Any(TakeoutNames.InGooglePhotos))
                     await db.ExecAsync("delete from import_entries where person = $1 and folder = any($2)", ct, import.Person, folders.Where(f => !TakeoutNames.InGooglePhotos(f)).ToArray());
-                await PhaseAsync(import, "read", null, "list", ct);
+                await PhaseAsync(import, "read", "zips", "facts", ct);
                 return false;
             }
             await ListZipAsync(import, next[0].Name, next[0].Bytes, next[0].Modified, ct);
@@ -256,7 +256,7 @@ public sealed class GoogleImporter(NpgsqlDataSource db, SourceAccess access, Der
         var todo = await db.QueryAsync($"select {EntryColumns} from import_entries e where e.person = $1 and e.kind = 'json' and e.state = 'new' order by e.zip, e.header_at limit 1000", ReadEntry, ct, import.Person);
         if (todo.Count == 0)
         {
-            await PhaseAsync(import, "pair", null, "read", ct);
+            await PhaseAsync(import, "pair", null, "facts", ct);
             return false;
         }
         await using var zips = new OpenZips(this, import);
@@ -301,7 +301,7 @@ public sealed class GoogleImporter(NpgsqlDataSource db, SourceAccess access, Der
                 where e.person = $1 and e.folder = $2 and e.kind = 'picture' and e.name = t.name
                 """, ct, import.Person, folder, found.Select(f => f.Picture).ToArray(), found.Select(f => f.Json.Zip).ToArray(), found.Select(f => f.Json.N).ToArray());
         }
-        await PhaseAsync(import, "take", null, "take", ct);
+        await PhaseAsync(import, "take", "facts", "take", ct);
         return false;
     }
 

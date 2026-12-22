@@ -82,6 +82,8 @@ public sealed class ImportTests
         Assert.Equal("done added=5 present=0 albums=1 nojson=1 failed=1 unsupported=heic:1,mp4:1", await Numbers(s, me.Id));
         Assert.Equal(5, await s.Count("select count(*) from library_items where person = $1 and source = 'import'", me.Id));
         Assert.Equal(before, s.Snapshot());
+        // every step of the progress page was reached and done
+        Assert.Equal(4, await s.Count("select count(distinct e.step) from job_run_events e join imports i on i.run_id = e.job_id where i.person = $1 and e.step_state = 'done'", me.Id));
 
         var zone = s.Kit.App.Services.GetRequiredService<Zones>().Default;
         var day = DateTime.SpecifyKind(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(May), zone).DateTime, DateTimeKind.Unspecified);
