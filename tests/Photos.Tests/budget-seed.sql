@@ -5,6 +5,12 @@ with s as (
 ), a as (
   insert into assets (id, sha256, path, media_type, bytes, width, height, taken_local)
   select aid, sha256(('seed-' || g)::text::bytea), 'undated/seed' || g || '.jpg', 'image/jpeg', 1000 + g, 4032, 3024, t from s returning id
+), src as (
+  insert into sources (id, person, folder, state, read_at, pictures)
+  select ('00000000-0000-7000-8003-' || lpad(to_hex(g), 12, '0'))::uuid, $1, 'Folder ' || g, 'ok', now(), 100 from generate_series(1, 20) g returning id
+), files as (
+  insert into asset_files (source, path, asset, bytes, modified, generation)
+  select ('00000000-0000-7000-8003-' || lpad(to_hex(1 + s.g % 20), 12, '0'))::uuid, 'IMG_' || s.g || '.jpg', s.aid, 1000 + s.g, 0, 1 from s join a on a.id = s.aid where s.g % 5 = 0
 )
 insert into library_items (id, person, asset, favourite, deleted_at, file_name, shown_at)
 select gen_random_uuid(), $1, s.aid, s.g % 17 = 0, case when s.g % 500 = 0 then now() - interval '2 days' end, 'IMG_' || s.g || '.jpg', s.t from s join a on a.id = s.aid;

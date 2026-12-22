@@ -11,6 +11,8 @@ services:
       - data:/data
       # the originals tree, readable without the app; mount a storage drive here instead (docs/DECISIONS.md, 1)
       - originals:/originals
+      # existing folders of pictures, read in place and never written to: mount each below /sources, read only, then add it under Settings, Picture sources
+      # - /path/to/your/pictures:/sources/Pictures:ro
     depends_on:
       - db
 

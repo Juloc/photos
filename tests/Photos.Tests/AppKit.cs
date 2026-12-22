@@ -38,10 +38,12 @@ internal sealed class AppKit : IAsyncDisposable
 
     /// <summary>The data folder of this app: the originals and the derived files of the test lie in it and go with it.</summary>
     public string DataDir { get; } = Path.Combine(Path.GetTempPath(), "photos-test-" + Guid.NewGuid().ToString("N"));
+    /// <summary>The sources root of this app (made by the test that wants one; it goes with the app).</summary>
+    public string SourcesDir { get; } = Path.Combine(Path.GetTempPath(), "photos-test-src-" + Guid.NewGuid().ToString("N"));
     public WebApplication App { get; private set; } = null!;
     public HttpClient Client { get; private set; } = null!;
 
-    public static async Task<AppKit> StartAsync(bool background = true)
+    public static async Task<AppKit> StartAsync(bool background = true, Action<WebApplicationBuilder>? configure = null)
     {
         var admin = Database();
         var kit = new AppKit();
@@ -54,6 +56,8 @@ internal sealed class AppKit : IAsyncDisposable
             b.Configuration["BASE_SECRET_KEY"] = Key;
             b.Configuration["BASE_DATA"] = kit.DataDir;
             b.Configuration["BASE_SETUP_CODE"] = "TEST-CODE-0000";
+            b.Configuration["PHOTOS_SOURCES"] = kit.SourcesDir;
+            configure?.Invoke(b);
             b.WebHost.UseTestServer();
             // the test server knows no client address: every request comes from the same made-up one, as it would from one browser
             b.Services.AddTransient<IStartupFilter, ClientFilter>();
@@ -119,6 +123,7 @@ internal sealed class AppKit : IAsyncDisposable
         if (App is not null) await App.DisposeAsync();
         await _data.DisposeAsync();
         if (Directory.Exists(DataDir)) Directory.Delete(DataDir, recursive: true);
+        if (Directory.Exists(SourcesDir)) Directory.Delete(SourcesDir, recursive: true);
         await using var admin = NpgsqlDataSource.Create(Database());
         await using var cmd = admin.CreateCommand($"drop schema {_schema} cascade");
         await cmd.ExecuteNonQueryAsync();

@@ -1,14 +1,15 @@
 # Fotos
 
-Fotos is your family's own photo library, on your own server: upload photos in the browser and see them by day in a timeline, open one large, mark favourites, and put what you do not want into a bin that empties itself after 30 days.
+Fotos is your family's own photo library, on your own server: upload photos in the browser or show the folders you already have, see them by day in a timeline, open one large, mark favourites, and put what you do not want into a bin that empties itself after 30 days.
 
 ## What it does
 
 - **Upload from any browser.** Choose several photos at once (JPEG, PNG, GIF or WebP). The same picture uploaded twice is stored once.
+- **The folders you already have.** Point Fotos at folders on your storage drive: their pictures show up in one person's library without being copied, and Fotos never writes, renames or deletes anything there. Press "Read now" to take in what is new. A renamed or moved file keeps its favourite mark, deleting in Fotos only hides a picture, and a sleeping or missing drive never counts as deleted pictures. For now JPEG, PNG, GIF and WebP; other files are counted.
 - **A timeline by day.** The newest photos first, a heading for every month, loaded in pages. The small pictures are made in the background; until a photo has its picture, a calm placeholder stands in its place.
 - **A viewer with the facts.** The day and time it was taken, the place as coordinates, the camera and the size, and the name of the file. Step to the newer or the older photo.
 - **Favourites and a bin.** Mark photos you love; moving one to the bin can be undone, and after 30 days it is removed for good.
-- **Readable on disk.** Your originals lie in a plain folder tree (`2026/12/2026-12-09_15-42-07_ab12cd34.jpg`) that makes sense without the app, and are never changed.
+- **Readable on disk.** What you upload lies in a plain folder tree (`2026/12/2026-12-09_15-42-07_ab12cd34.jpg`) that makes sense without the app, and are never changed.
 - **Use it like an app.** Install it on the home screen of your phone; it follows your light or dark setting and speaks German and English.
 
 Albums, sharing, import, search and a map come in later versions.
@@ -30,6 +31,17 @@ Open `http://localhost:8080`. At the first start the setup asks for the setup co
 For anything but this machine, put a reverse proxy with HTTPS in front and set its address in the app (Settings, Installation, trusted proxies).
 
 **Your photos:** the originals are in the volume `originals` (mounted at `/originals`). To keep them on a disk of your own, mount that folder there in place of the volume. Derived pictures (the small copies) are rebuilt when missing and need no backup.
+
+**Folders you already have:** Fotos can show the pictures of existing folders without copying them. Mount each folder below `/sources`, read only, in `docker-compose.yml`:
+
+```yaml
+    volumes:
+      - data:/data
+      - originals:/originals
+      - /path/to/your/pictures:/sources/Pictures:ro
+```
+
+Run `docker compose up -d` again, then open Settings, Picture sources as an administrator, add the folder, say whose library it fills and press "Read now". The app runs as user 1654 and needs to be allowed to read the files.
 
 **Update:** get the new version of the repository and run `docker compose up -d --build` again; the database is brought up to date at the start.
 

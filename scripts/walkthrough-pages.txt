@@ -14,6 +14,13 @@
 /collections
 /map
 /settings/photos
+# folders read in place: the sources with their states, adding one, the question before one is removed, a photo of a folder, one whose original is missing, and the plain pages of an original that cannot be read
+/sources
+/sources/add
+/sources/00000000-0000-7000-8003-000000000001/remove
+/p/00000000-0000-7000-8001-000000000005
+503 /p/00000000-0000-7000-8001-000000000003/original
+404 /p/00000000-0000-7000-8001-000000000005/original
 # the catalogue's demo desk: a whole desktop shell (SHELL-03), the launcher on a phone
 /base/catalog/desk
 # the notifications of the person (SHELL-05): the page and the two parts the centre and the toast fetch

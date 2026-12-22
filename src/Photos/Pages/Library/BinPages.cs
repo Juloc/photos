@@ -19,7 +19,7 @@ public sealed class TrashPage(MoveToBin move) : Page
         if (!result.Ok) return PageResult.From(result.Error!);
         var next = RequestChecks.LocalOrNull(form.Get("next")) ?? "/";
         if (next.StartsWith("/p/" + id, StringComparison.Ordinal)) next = "/";
-        return PageResult.Redirect(next, "photos.hint_binned", action: new HintAction($"/p/{id}/restore", "common.undo", Post: true));
+        return PageResult.Redirect(next, result.Value ? "photos.hint_hidden" : "photos.hint_binned", action: new HintAction($"/p/{id}/restore", "common.undo", Post: true));
     }
 }
 
@@ -53,7 +53,7 @@ public sealed class DeleteNowPage(DeleteNow delete) : Page
     public override async ValueTask<PageResult> Post(PageContext c, FormData form)
     {
         var result = await c.Run(delete, c.RouteGuid("asset") ?? Guid.Empty);
-        return result.Ok ? PageResult.Redirect("/bin", "photos.hint_deleted") : PageResult.From(result.Error!);
+        return result.Ok ? PageResult.Redirect("/bin", result.Value ? "photos.hint_hidden" : "photos.hint_deleted") : PageResult.From(result.Error!);
     }
 }
 
@@ -90,7 +90,7 @@ public sealed class BinPage(ReadBin read) : Page
                 h.Open(Tag.Li);
                 PhotoGrid.Tile(ref h, row.Asset, false, row.Derived, "/p/");
                 h.Open(Tag.Div); h.Class("ph-bin-text"u8);
-                h.Open(Tag.P); h.T("photos.bin_goes", ("when", h.StampText(row.DeletedAt + Base.Data.Bin.Keep))); h.Close(Tag.P);
+                h.Open(Tag.P); h.T(row.FromFolder ? "photos.bin_hides" : "photos.bin_goes", ("when", h.StampText(row.DeletedAt + Base.Data.Bin.Keep))); h.Close(Tag.P);
                 if (canWrite)
                 {
                     h.Open(Tag.Div); h.Class("cluster"u8);

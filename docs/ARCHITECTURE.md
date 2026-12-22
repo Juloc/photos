@@ -22,6 +22,14 @@ OPS-01 is a guide: the second mount `/originals` is decision 1 in `docs/DECISION
 - Never edited: rotate, crop, a changed day or place are rows in the database; the derived files follow them; downloads give the original (and, for an outside link with "remove place", a re-encoded copy without metadata).
 - Delete: the bin keeps a photo 30 days; then the row goes and, when no library holds the asset any more, the file goes.
 
+## Folders read in place (`/sources`)
+
+- Mounted read-only below `/sources`, one folder each; an administrator adds a first-level folder (chosen from a list a job made, never typed) and says whose library it fills.
+- Data: `sources` (person, folder, state, last read, counts), `asset_files` (source, relative path, asset, size, time, missing since), `source_found` (the working list of a running read), `source_root` (the folders of the last look). `assets.path` is null for a picture that lies only in folders.
+- All access goes through `SourceGate` (one at a time, 10 s, nothing new while one hangs) and `SourceAccess` (no symbolic link on the way, read handle, the open file must be where the path says). `ISourceFs` has no way to write.
+- The job `source`: walk (limits: depth 16, 100 000 files, 20 000 folders, names of 200), then new and changed files in lots of up to 20 s (copy into `/data/tmp-sources`, hash, facts, small pictures, copy removed), then the end: a moved file is recognised by its hash; a missing one is only marked; above half a person's yes is asked; a fault of the root or the folder marks nothing.
+- The original of such a picture is `GET /p/{asset}/original` as for every photo, read from a source of the person's own.
+
 ## Derived files (base part, see "Base work")
 
 - Tile 256 px WebP and viewer copy 1600 px WebP, made in the background from the original, honouring the stored orientation and edits; video: a still frame (ffmpeg as a program, a separate process with a time and memory limit) as tile and viewer poster, the video itself served with range requests.
@@ -48,6 +56,7 @@ One SQL view `visible_assets(person)`: own library, plus albums the person is a 
 - Browser upload: `POST /api/photos/upload` (session, streamed, one file per request; the page sends files one after another with progress).
 - Resumable upload for big videos and the phone: `POST /api/photos/uploads` (create with hash and size), `PUT .../{id}` (a part at an offset), `POST .../{id}/done`; `POST /api/photos/have` (a list of hashes, answers the missing ones). Session in the browser, device key for the phone app.
 - Files: `GET /p/{asset}/{size}` (tile, view), `GET /p/{asset}/original`, `GET /p/{asset}/video` (range requests). Same access view; images inline, everything else as attachment (FILE-03 pattern).
+- The original is a page (`/p/{asset}/original`), so it can answer a plain "not reachable" page; the progress of a read is `GET /api/photos/source-runs/{run}`.
 - Public link: `/a/{token}` (album page for people without an account) and its files; guest upload when the link allows it.
 
 ## Import from Google Takeout

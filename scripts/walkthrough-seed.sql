@@ -50,3 +50,36 @@ from (select id from users order by created_at limit 1) as u, (values
   ('calendar', 'sync.failed', 'The calendar could not be read', 'The address answered with an error.', 'https://calendar.example/status', 'danger', interval '1 day', null),
   ('notes', 'note.shared', 'A note was shared with you', '', null, 'info', interval '2 days', now() - interval '1 day')
 ) as t(app, kind, title, body, link, level, ago, read_at);
+-- Folders read in place (made-up folder names; no drive behind them, so an original from a folder answers with the plain "not reachable" page). One source read fine, one that waits for a yes, one of another person that did not answer, and one that is being
+-- read now (its job is due tomorrow, so the walkthrough's app leaves it as it is).
+insert into sources (id, person, folder, state, phase, generation, read_at, pictures, added, missing, unsupported, unsupported_kinds, failed, pending_missing)
+select s.id::uuid, coalesce(s.person::uuid, u.id), s.folder, s.state, 'read', 1, case when s.state <> 'new' then now() - interval '9 hours' end, s.pictures, s.added, s.missing, s.unsupported, s.kinds, s.failed, s.pending
+from (values
+  ('00000000-0000-7000-8003-000000000001', null, 'Pictures', 'ok', 18200, 24, 1, 160, 'heic:120,mp4:40', 2, 0),
+  ('00000000-0000-7000-8003-000000000002', null, 'Camera', 'confirm', 2310, 0, 0, 0, '', 0, 1320),
+  ('00000000-0000-7000-8003-000000000003', '00000000-0000-7000-8000-0000000000a1', 'Scans of the old family albums from the attic', 'unreachable', 640, 0, 0, 0, '', 0, 0),
+  ('00000000-0000-7000-8003-000000000004', null, 'Holidays', 'reading', 0, 0, 0, 0, '', 0, 0)
+) as s(id, person, folder, state, pictures, added, missing, unsupported, kinds, failed, pending)
+cross join (select id from users order by created_at limit 1) as u;
+
+-- photos 3 and 5 of the first person lie only in the folder "Pictures" (5 is missing there now); photo 23 in the bin is from a folder too
+update assets set path = null where id in ('00000000-0000-7000-8001-000000000003', '00000000-0000-7000-8001-000000000005', '00000000-0000-7000-8001-000000000017');
+update library_items set source = 'folder' where asset in ('00000000-0000-7000-8001-000000000003', '00000000-0000-7000-8001-000000000005', '00000000-0000-7000-8001-000000000017');
+insert into asset_files (source, path, asset, bytes, modified, missing_since, generation) values
+  ('00000000-0000-7000-8003-000000000001', '2026/IMG_1003.jpg', '00000000-0000-7000-8001-000000000003', 2003000, 0, null, 1),
+  ('00000000-0000-7000-8003-000000000001', '2026/IMG_1005.jpg', '00000000-0000-7000-8001-000000000005', 2005000, 0, now() - interval '2 days', 1),
+  ('00000000-0000-7000-8003-000000000001', '2026/IMG_1023.jpg', '00000000-0000-7000-8001-000000000017', 2023000, 0, null, 1);
+
+insert into source_root (id, state, folders) values (1, 'ok', array['Camera', 'Holidays', 'Pictures', 'Scans of the old family albums from the attic']);
+
+with run as (
+  insert into job_runs (kind, title, subject, actor, steps, last_seq, created_at)
+  select 'photos.source', 'Holidays', '00000000-0000-7000-8003-000000000004', u.id::text, '[{"key":"look","weight":1},{"key":"read","weight":9}]'::jsonb, 3, now() - interval '2 minutes'
+  from (select id from users order by created_at limit 1) as u returning id
+), ev as (
+  insert into job_run_events (job_id, seq, at, kind, step, step_state, done, total)
+  select run.id, e.seq, now() - interval '1 minute', e.kind, e.step, e.step_state, e.done, e.total from run,
+    (values (1, 'step', 'look', 'done', null::bigint, null::bigint), (2, 'step', 'read', 'running', null, null), (3, 'progress', 'read', null, 744, 1200)) as e(seq, kind, step, step_state, done, total)
+)
+update sources set run_id = run.id from run where sources.id = '00000000-0000-7000-8003-000000000004';
+insert into jobs (kind, key, payload, run_after, created_at, updated_at) values ('source', '00000000-0000-7000-8003-000000000004:1:1', '{"source":"00000000-0000-7000-8003-000000000004","generation":1,"part":1}', now() + interval '1 day', now(), now());

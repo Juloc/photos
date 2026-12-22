@@ -6,6 +6,8 @@ using Base.Service;
 using Base.Ui;
 using Base.Web;
 using Base.Web.Settings;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Photos.Sources;
 
 namespace Photos;
 
@@ -33,7 +35,7 @@ public static class PhotosHost
             new("POST", PhotoDoors.UploadPath, DoorProof.Session),
             new("GET", PhotoDoors.TilePattern, DoorProof.Session),
             new("GET", PhotoDoors.ViewPattern, DoorProof.Session),
-            new("GET", PhotoDoors.OriginalPattern, DoorProof.Session),
+            new("GET", SourceDoors.RunPattern, DoorProof.Session),
         ],
         // the one setting of this slice: the largest photo of an upload, in megabytes (OPS-03)
         Settings = [SettingRule.Int(PhotoLimits.MaxMbKey, SettingScope.Instance, 1, PhotoLimits.MaxMbLimit)],
@@ -44,6 +46,7 @@ public static class PhotosHost
             new("/collections", "nav.collections", "grid", PhotoPermissions.Read),
             new("/map", "nav.map", "globe", PhotoPermissions.Read),
             new("/settings", "settings.title", "sliders", Permissions.Session, Foot: true),
+            new("/sources", "sources.title", "folder", PhotoPermissions.Read, SettingsGroup: "settings.group.app", SubKey: "sources.place_sub"),
             new("/settings/photos", "settings.photos", "image", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.photos_sub"),
         ],
         Roles =
@@ -64,6 +67,17 @@ public static class PhotosHost
         var definition = options is null ? Options : options(Options);
         builder.Services.AddSingleton<OriginalsRoot>(sp => OriginalsRoot.Resolve(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data"));
         builder.Services.AddSingleton<DerivedCache>(sp => new DerivedCache(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "cache")));
+        // folders read in place (decision 3): nothing here touches the drive; a test puts its own disk and time limit in before this
+        builder.Services.TryAddSingleton<SourceRoot>(sp => new SourceRoot(sp.GetRequiredService<IConfiguration>()["PHOTOS_SOURCES"] ?? SourceRoot.Mount));
+        builder.Services.TryAddSingleton<ISourceFs, DiskSourceFs>();
+        builder.Services.TryAddSingleton(new SourceGate(SourceGate.DefaultLimit));
+        builder.Services.AddSingleton<SourceAccess>();
+        builder.Services.AddSingleton<SourceFolders>();
+        builder.Services.AddSingleton<SourceWalk>();
+        builder.Services.AddSingleton<SourceReader>();
+        builder.Services.AddSingleton(sp => new SourceTemp(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "tmp-sources")));
+        builder.Services.AddSingleton<IJobHandler, SourceReadHandler>();    // kind "source": reads a folder, part by part
+        builder.Services.AddSingleton<IJobHandler, SourceFoldersHandler>(); // kind "folders": which folders can be chosen, when a person asks
         builder.Services.AddSingleton<IJobHandler, DeriveHandler>();       // kind "derive": the tile and the viewer copy of a new photo
         builder.Services.AddSingleton<IJobHandler, PurgeHandler>();        // kind "purge": the bin after 30 days and the files no library holds
         builder.Services.AddHostedService<PurgeSchedule>();               // queues the purge once a day
@@ -72,6 +86,7 @@ public static class PhotosHost
         app.UseBase();
         app.MapBase();
         app.MapPhotoDoors();
+        app.MapSourceDoors();
         return app;
     }
 
