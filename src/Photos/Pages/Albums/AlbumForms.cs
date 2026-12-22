@@ -91,7 +91,7 @@ public sealed class AddToAlbumPage(ReadAlbumChoices read, AddToAlbum add, Create
     public override void Define(PageBody page) =>
         page.AddDialog(new FormDialog<object?>("albums.add_title", $"/p/{_asset}/albums", $"/p/{_asset}", null, _ =>
         [
-            new FormSelect("album", "albums.album", Form, _choices),
+            new FormSelect("album", "albums.album", Form, _choices, start: _choices[0].Value),
             new FormControl("title", "albums.new_name", Form, maxLength: AlbumLimits.MaxTitle).Hint("albums.new_name_hint"),
         ]) { SubmitKey = "albums.add" });
 
