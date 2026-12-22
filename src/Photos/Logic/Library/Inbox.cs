@@ -25,7 +25,14 @@ public sealed class Inbox(string dataFolder, IDiskSpace disk)
     public string Folder => Path.Combine(_data, "inbox");
     public string TmpDir => Path.Combine(Folder, ".tmp");
 
-    public void Ensure() => Directory.CreateDirectory(TmpDir);
+    public void Ensure()
+    {
+        if (Directory.Exists(TmpDir)) return;
+        Directory.CreateDirectory(TmpDir);
+        // the new folders stay also after a power cut
+        DurableFiles.FlushFolder(Folder);
+        DurableFiles.FlushFolder(_data);
+    }
 
     public string PathOf(Guid asset, string mediaType) => Path.Combine(Folder, $"{asset:N}.{OriginalPaths.Extension(mediaType)}");
 
