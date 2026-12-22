@@ -256,10 +256,12 @@ public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, Sourc
         await using (var tx = await SqlTx.BeginAsync(db, ct))
         {
             if (!await StillAsync(tx, source, ct)) return;
-            var (unlisted, truncated) = (await tx.QueryAsync("select unlisted, truncated from sources where id = $1", static r => (r.GetFieldValue<string[]>(0), r.GetBoolean(1)), ct, source.Id))[0];
+            var (unlisted, truncated, asked) = (await tx.QueryAsync("select unlisted, truncated, asked from sources where id = $1", static r => (r.GetFieldValue<string[]>(0), r.GetBoolean(1), r.GetInt32(2)), ct, source.Id))[0];
             // a walk that stopped at its limit has not seen everything: it says nothing about what is missing
             var candidates = truncated ? [] : await tx.QueryAsync(CandidatesSql, static r => (Path: r.GetString(0), Asset: r.GetGuid(1), Moved: r.GetBoolean(2)), ct, source.Id, unlisted);
-            var before = (await tx.QueryAsync("select count(*) from asset_files where source = $1 and missing_since is null and generation < $2", static r => r.GetInt64(0), ct, source.Id, source.Generation))[0];
+            // "half" is half of what was there before this read, or before the read whose question is still open: what a wrong drive brought in meanwhile does not count
+            var basis = asked > 0 ? asked : source.Generation;
+            var before = (await tx.QueryAsync("select count(*) from asset_files where source = $1 and missing_since is null and generation < $2", static r => r.GetInt64(0), ct, source.Id, basis))[0];
             var moved = candidates.Where(c => c.Moved).ToList();
             var gone = candidates.Where(c => !c.Moved).ToList();
             var ask = gone.Count * 2L > before && gone.Count > source.Approved;
@@ -272,11 +274,11 @@ public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, Sourc
             // a place that was missing and whose picture lies here again (under another name) is history
             await tx.ExecAsync("delete from asset_files a where a.source = $1 and a.missing_since is not null and exists (select 1 from asset_files b where b.source = $1 and b.asset = a.asset and b.missing_since is null)", ct, source.Id);
             await tx.ExecAsync("""
-                update sources set state = $2, pending_missing = $3, approved_missing = 0, read_at = $4,
+                update sources set state = $2, pending_missing = $3, approved_missing = 0, read_at = $4, asked = $5,
                        pictures = (select count(distinct asset) from asset_files where source = $1 and missing_since is null),
                        missing = (select count(distinct asset) from asset_files where source = $1 and missing_since is not null)
                 where id = $1
-                """, ct, source.Id, ask ? "confirm" : "ok", ask ? gone.Count : 0, now);
+                """, ct, source.Id, ask ? "confirm" : "ok", ask ? gone.Count : 0, now, ask ? basis : 0);
             await tx.ExecAsync("delete from source_found where source = $1", ct, source.Id);
             await tx.CommitAsync(ct);
         }

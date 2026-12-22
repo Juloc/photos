@@ -25,6 +25,8 @@ create table sources (
   -- how many would be marked as missing while a person's yes is waited for, and how many the yes allowed for the read that follows
   pending_missing   integer not null default 0,
   approved_missing  integer not null default 0,
+  -- the read that first asked, while the question is open (0: none): "more than half" stays measured against what was there before it, so reading again never answers it
+  asked             integer not null default 0,
   -- what the last walk could not see: folders that could not be listed (nothing below them is marked missing), and whether it stopped at the limit of files (then nothing at all is)
   unlisted          text[] not null default '{}',
   truncated         boolean not null default false,

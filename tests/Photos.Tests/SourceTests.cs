@@ -347,7 +347,11 @@ public sealed class SourceTests
         Assert.Equal(0, await s.Count("select count(*) from asset_files where missing_since is not null"));
         Assert.Equal(3, await s.One<int>("select pending_missing from sources where id = $1", source));
         Assert.Contains($"/sources/{source}/missing", await s.Text("/sources", s.Member.Token));
-        Assert.Equal("confirm", await s.ReadAsync(source));                // "read now" is not the yes
+        // "read now" is not the yes, also when many other files appeared meanwhile (a wrong drive): half stays half of what was there before the question
+        var others = Enumerable.Range(30, 9).Select(i => s.Put($"Pictures/{i}.png", Png(i))).ToList();
+        Assert.Equal("confirm", await s.ReadAsync(source));
+        Assert.Equal("confirm", await s.ReadAsync(source));
+        Assert.Equal(0, await s.Count("select count(*) from asset_files where missing_since is not null"));
 
         await s.Post($"/sources/{source}/missing", s.Member.Token);
         await s.WorkAsync();
@@ -360,5 +364,6 @@ public sealed class SourceTests
         File.SetLastWriteTimeUtc(files[0], time);
         await s.ReadAsync(source);
         Assert.Equal(2, await s.Count("select count(*) from asset_files where missing_since is not null"));
+        Assert.Equal(0, await s.One<int>("select asked from sources where id = $1", source));
     }
 }
