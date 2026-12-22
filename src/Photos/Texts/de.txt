@@ -110,7 +110,6 @@ photos.hint_hidden = In Fotos ausgeblendet. Die Datei auf dem Laufwerk bleibt.
 photos.bin_hides = Wird am {when} ganz ausgeblendet. Die Datei im Ordner bleibt.
 sources.title = Bildquellen
 sources.place_sub = Ordner auf dem Speicher
-sources.sub = Woher die Bilder kommen
 sources.folders = Ordner auf dem NAS
 sources.folders_sub = Werden nur gelesen, nichts wird kopiert.
 sources.hide_note = Löschen in Fotos blendet hier nur aus. Die Datei auf dem NAS bleibt.

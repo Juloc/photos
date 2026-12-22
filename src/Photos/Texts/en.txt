@@ -110,7 +110,6 @@ photos.hint_hidden = Hidden in Fotos. The file on the drive stays.
 photos.bin_hides = Hidden for good on {when}. The file in the folder stays.
 sources.title = Picture sources
 sources.place_sub = Folders on a storage drive
-sources.sub = Where pictures come from
 sources.folders = Folders on the drive
 sources.folders_sub = They are only read, nothing is copied.
 sources.hide_note = Deleting in Fotos only hides a picture here. The file on the drive stays.

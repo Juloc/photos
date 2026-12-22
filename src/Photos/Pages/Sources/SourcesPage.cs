@@ -12,6 +12,8 @@ namespace Photos.Sources;
 /// While a read goes on, its progress stands below (the base's panel, which asks for news by itself).
 /// </summary>
 [Page("/sources", PhotoPermissions.Read)]
+// a read that goes on adds the two reads of its progress run (the run and its events), for each source that is being read
+[Budget(Trips = 9)]
 public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clock) : Page
 {
     private IReadOnlyList<SourceRow> _rows = [];
@@ -31,14 +33,14 @@ public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clo
 
     public override void Define(PageBody page)
     {
-        page.Title("sources.title").Sub("sources.sub").Back("/settings");
+        page.Title("sources.title");
         if (_admin) page.Action(new PostButton("/sources/add", "sources.add") { Kind = ButtonKind.Primary, Mini = false, IconName = Ic.Plus, Fields = [("do", "look")] });
         if (_rows.Count == 0)
         {
             page.Add(new EmptyState(Ic.Folder, "sources.empty", _admin ? "sources.empty_text" : "sources.empty_member"));
             return;
         }
-        var rows = _rows.Select(r => (IComponent)new ListRow(new Lead(Ic.Folder), new Text(r.Folder), new Line(r), State(r.State)) { Extra = [new More(r, _canWrite && (r.Mine || _admin), _admin)] });
+        var rows = _rows.Select(r => (IComponent)new ListRow(new Lead(Ic.Folder), new Name(r), new Line(r)) { Extra = [new More(r, _canWrite && (r.Mine || _admin), _admin)] });
         page.Add(new Card("sources.folders",
             new El(Tag.P, new T("sources.folders_sub")),
             new RowList(rows),
@@ -53,7 +55,7 @@ public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clo
     private static Badge State(string state) => state switch
     {
         "ok" => Badge.Ok("sources.state.ok"),
-        "reading" => Badge.Info("sources.state.reading"),
+        "reading" => new Badge("sources.state.reading", BadgeKind.Info) { IconName = Ic.Refresh },
         "new" => Badge.Neutral("sources.state.new"),
         "confirm" => Badge.Wait("sources.state.confirm"),
         "unreachable" => Badge.Gone("sources.state.unreachable"),
@@ -61,6 +63,17 @@ public sealed class SourcesPage(ListSources list, JobRuns runs, TimeProvider clo
         "unreadable" => Badge.Gone("sources.state.unreadable"),
         _ => Badge.Fail("sources.state.failed"),
     };
+
+    /// <summary>The folder's name with its state right after it, so the lines below keep the whole width on a phone.</summary>
+    private sealed class Name(SourceRow r) : IComponent
+    {
+        public void Write(ref Html h)
+        {
+            h.Text(r.Folder);
+            h.Text(" ");
+            State(r.State).Write(ref h);
+        }
+    }
 
     /// <summary>The second line of a source: the counts and the last read, and whose library it fills when it is not the reader's own.</summary>
     private sealed class Line(SourceRow r) : IComponent
