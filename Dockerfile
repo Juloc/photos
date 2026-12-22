@@ -28,7 +28,8 @@ ENV ASPNETCORE_HTTP_PORTS=8080 BASE_DATA=/data
 ENV DOTNET_gcServer=0 DOTNET_gcConcurrent=0 DOTNET_GCConserveMemory=7 DOTNET_GCHeapHardLimit=0xC000000 DOTNET_GCgen0size=0x400000 DOTNET_TieredPGO=0
 # What the Compose file does not say lives here (OPS-02): the user, the owner of the data folder, the health check, the start command.
 # /originals is the second mount (docs/DECISIONS.md, 1): the volume takes the owner of this folder at its first start, so the app can write there
-RUN mkdir /data /originals && chown $APP_UID /data /originals
+# /sources holds the folders that are read in place (decision 3): mounted read only, owned by nobody the app could write as
+RUN mkdir /data /originals /sources && chown $APP_UID /data /originals
 USER $APP_UID
 EXPOSE 8080
 # healthy means the server answers /api/health with 200, which needs the database too (OPS-04). The runtime image has no curl or wget, so bash asks over

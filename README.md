@@ -31,6 +31,17 @@ For anything but this machine, put a reverse proxy with HTTPS in front and set i
 
 **Your photos:** the originals are in the volume `originals` (mounted at `/originals`). To keep them on a disk of your own, mount that folder there in place of the volume. Derived pictures (the small copies) are rebuilt when missing and need no backup.
 
+**Folders you already have:** Fotos can show the pictures of existing folders without copying them. Mount each folder below `/sources`, read only, in `docker-compose.yml`:
+
+```yaml
+    volumes:
+      - data:/data
+      - originals:/originals
+      - /path/to/your/pictures:/sources/Pictures:ro
+```
+
+Run `docker compose up -d` again, then open Settings, Picture sources as an administrator, add the folder, say whose library it fills and press "Read now". The app runs as user 1654 and needs to be allowed to read the files.
+
 **Update:** get the new version of the repository and run `docker compose up -d --build` again; the database is brought up to date at the start.
 
 **Backup:** back up the volumes `db` (the database), `originals` (your photos) and `data` (the server's key file).
