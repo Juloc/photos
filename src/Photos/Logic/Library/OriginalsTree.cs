@@ -168,12 +168,22 @@ public sealed class OriginalsTree(ITreeFs fs, TreeGate gate, OriginalsRoot place
         finally { await Gate.CloseAsync(file); }
     }
 
-    /// <summary>A read of a file that was moved earlier: null when it gives back the picture, else <c>missing</c> or <c>differs</c>. A drive that does not answer throws; that says nothing about the file.</summary>
+    /// <summary>
+    /// A read of a file that was moved earlier: null when it gives back the picture, else <c>missing</c> or <c>differs</c> (also a file that cannot be read although the tree can). A drive that does not answer throws; that says nothing about
+    /// the file.
+    /// </summary>
     public async Task<string?> CheckAsync(string root, string relative, long bytes, byte[] sha256, CancellationToken ct)
     {
         var full = OriginalPaths.Resolve(root, relative);
         if (full is null || await Gate.RunAsync(() => fs.FileLength(full), ct) is not { } there) return "missing";
-        return there == bytes && (await HashAsync(full, ct)).SequenceEqual(sha256) ? null : "differs";
+        if (there != bytes) return "differs";
+        try { return (await HashAsync(full, ct)).SequenceEqual(sha256) ? null : "differs"; }
+        catch (IOException)
+        {
+            // one broken file must not hold up every other check for good; when the marker cannot be read either, it is the drive
+            if (await MarkerAsync(root, ct) is null) throw;
+            return "differs";
+        }
     }
 
     /// <summary>Removes the temporary files of moves that were cut off (only names of ours).</summary>
