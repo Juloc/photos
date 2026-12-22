@@ -127,7 +127,7 @@ public sealed class SourceReader(NpgsqlDataSource db, SourceAccess access, Sourc
             failedInARow = taken ? 0 : failedInARow + 1;
             // many files in a row that cannot be read: is the drive still there?
             if (failedInARow == 20 && !await access.AnswersAsync(source.Folder, ct)) throw new SourceUnreachableException();
-            if (++done % 25 == 0) await ProgressAsync(source, ct);
+            if (++done % 50 == 0) await ProgressAsync(source, ct);
         }
         await ProgressAsync(source, ct);
         return (await db.QueryAsync("select 1 from source_found where source = $1 and state in ('new', 'derive') limit 1", static r => true, ct, source.Id)).Count > 0;
