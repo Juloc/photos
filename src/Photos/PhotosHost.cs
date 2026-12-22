@@ -72,6 +72,10 @@ public static class PhotosHost
         builder.Services.TryAddSingleton(new SourceGate(SourceGate.DefaultLimit));
         builder.Services.AddSingleton<SourceAccess>();
         builder.Services.AddSingleton<SourceFolders>();
+        builder.Services.AddSingleton<SourceWalk>();
+        builder.Services.AddSingleton<SourceReader>();
+        builder.Services.AddSingleton(sp => new SourceTemp(Path.Combine(sp.GetRequiredService<IConfiguration>()["BASE_DATA"] ?? "data", "tmp-sources")));
+        builder.Services.AddSingleton<IJobHandler, SourceReadHandler>();    // kind "source": reads a folder, part by part
         builder.Services.AddSingleton<IJobHandler, SourceFoldersHandler>(); // kind "folders": which folders can be chosen, when a person asks
         builder.Services.AddSingleton<IJobHandler, DeriveHandler>();       // kind "derive": the tile and the viewer copy of a new photo
         builder.Services.AddSingleton<IJobHandler, PurgeHandler>();        // kind "purge": the bin after 30 days and the files no library holds
