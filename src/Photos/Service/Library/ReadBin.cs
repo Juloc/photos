@@ -4,7 +4,7 @@ using Base.Service;
 namespace Photos.Library;
 
 /// <summary>The caller's photos in the bin, the ones that went in last first (at most 200; the bin empties itself after 30 days).</summary>
-[NoTool("the person's own bin")]
+[Tool]
 public sealed class ReadBin : Service<None, IReadOnlyList<BinRow>>
 {
     public override ServiceInfo Info => new(Op.Read, PhotoPermissions.Read);
