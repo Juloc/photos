@@ -15,7 +15,7 @@ public static class SourcePaths
     public const int MaxDepth = 16, MaxFiles = 100_000, MaxFolders = 20_000, MaxName = 200, MaxRelative = 1000;
 
     // what a storage system keeps beside the pictures: its own small copies, its bins and its snapshots
-    private static readonly HashSet<string> System = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> OfStorage = new(StringComparer.OrdinalIgnoreCase)
     {
         "@eaDir", "@Recycle", "@Recently-Snapshot", "#recycle", "#snapshot", "$RECYCLE.BIN", "System Volume Information", "lost+found",
     };
@@ -25,7 +25,7 @@ public static class SourcePaths
         !string.IsNullOrEmpty(name) && name.Length <= MaxName && name is not ("." or "..") && !name.Contains('/') && !name.Any(char.IsControl);
 
     /// <summary>A name that is passed over: hidden (a leading dot) or a folder of the storage system itself.</summary>
-    public static bool IsPassedOver(string name) => name.StartsWith('.') || System.Contains(name);
+    public static bool IsPassedOver(string name) => name.StartsWith('.') || OfStorage.Contains(name);
 
     /// <summary>A path below a source, as the database keeps it: names joined by <c>/</c>, never leaving the source.</summary>
     public static bool IsRelative(string? path)

@@ -36,7 +36,7 @@ public sealed class ViewerPage(ReadViewer read) : Page
         if (!_canWrite) return;
         page.Add(new El(Tag.Div,
             new PostButton($"/p/{id}/favourite", _p.Favourite ? "photos.unfavourite" : "photos.favourite") { Kind = ButtonKind.Outline, Mini = false, IconName = "heart", Fields = [("on", _p.Favourite ? "0" : "1"), ("next", _here)] },
-            _p.HasOriginal ? new LinkButton($"/p/{id}/original", "photos.download", ButtonKind.Outline) { IconName = "download" } : new Text(""),
+            _p.HasOriginal ? new LinkButton($"/p/{id}/original", "photos.download", ButtonKind.Outline) { IconName = "download" } : (IComponent)new Text(""),
             new PostButton($"/p/{id}/trash", "photos.to_bin") { Kind = ButtonKind.QuietDanger, Mini = false, IconName = Ic.Trash, Fields = [("next", _p.Older.Count > 0 ? "/p/" + _p.Older[0].Asset : _p.Newer.Count > 0 ? "/p/" + _p.Newer[^1].Asset : "/")] }).Class("cluster").Class("actions-row"));
     }
 

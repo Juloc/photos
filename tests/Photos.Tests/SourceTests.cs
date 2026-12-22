@@ -325,7 +325,9 @@ public sealed class SourceTests
         Assert.NotEqual(two, await s.AssetAt(source, "two.png"));
         Assert.True(await s.Sees(s.Member.Id, two));
         Assert.Equal(1, await s.Count("select count(*) from asset_files where asset = $1 and missing_since is not null", two));
-        Assert.Contains("The original is missing", await s.Text($"/p/{two}", s.Member.Token));
+        var viewer = await s.Text($"/p/{two}", s.Member.Token);
+        Assert.DoesNotContain($"/p/{two}/original", viewer);                     // no download of what is not there
+        Assert.Contains("notice warn", viewer);                                   // and the word that says so
         Assert.Equal(HttpStatusCode.OK, (await s.Get($"/p/{two}/view", s.Member.Token)).StatusCode);
     }
 
