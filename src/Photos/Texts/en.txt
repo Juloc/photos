@@ -102,6 +102,7 @@ weekday.3 = Wednesday
 weekday.4 = Thursday
 weekday.5 = Friday
 weekday.6 = Saturday
+photos.day_from_file = day from the file
 photos.fact_folder = Folder
 photos.folder_note = read only; deleting only hides it here
 photos.original_missing = The original is missing. This is the small copy.

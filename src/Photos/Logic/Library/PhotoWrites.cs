@@ -14,10 +14,10 @@ public static class PhotoWrites
     /// into place (atomically, same file system) and the job "derive" is queued, all inside the caller's transaction: the file moves before the commit, and a failed commit leaves at most a file that the next upload of the same bytes adopts.
     /// A picture that so far lies only in folders that are read in place gets the uploaded bytes as its own place in the tree: what a person uploaded stays when a folder or a source goes.
     /// </summary>
-    public static async ValueTask<UploadedPhoto> SaveAsync(SqlTx tx, Guid person, PhotoDraft d, OriginalsRoot root, Jobs jobs, TimeProvider clock, CancellationToken ct)
+    public static async ValueTask<UploadedPhoto> SaveAsync(SqlTx tx, Guid person, PhotoDraft d, TimeZoneInfo zone, OriginalsRoot root, Jobs jobs, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var shownAt = ShownAt(d.TakenLocal, now);
+        var (shownAt, fromFile) = ShownAt(d.TakenLocal, FileTimes.Wall(d.FileTime, zone, now), now);
         for (var attempt = 0; ; attempt++)
         {
             var existing = await tx.QueryAsync("select id, path is not null, derived_at is not null from assets where sha256 = $1 for no key update", static r => (Id: r.GetGuid(0), InTree: r.GetBoolean(1), Derived: r.GetBoolean(2)), ct, d.Sha256);
@@ -39,17 +39,19 @@ public static class PhotoWrites
             else if (File.Exists(d.TmpPath)) File.Delete(d.TmpPath);
             var item = Guid.CreateVersion7();
             var rows = await tx.QueryAsync("""
-                insert into library_items (id, person, asset, file_name, shown_at, added_at) values ($1, $2, $3, $4, $5, $6)
+                insert into library_items (id, person, asset, file_name, shown_at, added_at, day_from_file) values ($1, $2, $3, $4, $5, $6, $7)
                 on conflict (person, asset) do update set deleted_at = null, hidden_at = null, source = 'upload'
                 returning id
-                """, static r => r.GetGuid(0), ct, item, person, asset, d.FileName, shownAt, now);
+                """, static r => r.GetGuid(0), ct, item, person, asset, d.FileName, shownAt, now, fromFile);
             return new UploadedPhoto(asset, rows[0], duplicate);
         }
     }
 
-    /// <summary>Where a picture stands in the timeline: the day taken (the camera's clock), else the day it was added.</summary>
-    public static DateTime ShownAt(DateTime? takenLocal, DateTimeOffset now) =>
-        DateTime.SpecifyKind(OriginalPaths.IsDay(takenLocal) ? takenLocal!.Value : now.UtcDateTime, DateTimeKind.Unspecified);
+    /// <summary>Where a picture stands in the timeline: the day taken (the camera's clock), else the time of its file, else the day it was added. <c>FromFile</c> says that it is the file's.</summary>
+    public static (DateTime At, bool FromFile) ShownAt(DateTime? takenLocal, DateTime? fileWall, DateTimeOffset now) =>
+        OriginalPaths.IsDay(takenLocal) ? (DateTime.SpecifyKind(takenLocal!.Value, DateTimeKind.Unspecified), false)
+        : fileWall is { } wall ? (wall, true)
+        : (DateTime.SpecifyKind(now.UtcDateTime, DateTimeKind.Unspecified), false);
 
     /// <summary>The asset row of a picture, with a path in the tree or none (a picture of a folder that is read in place). False when the same bytes got a row meanwhile.</summary>
     public static async ValueTask<bool> InsertAssetAsync(SqlTx tx, Guid asset, string? path, AssetFacts f, CancellationToken ct)

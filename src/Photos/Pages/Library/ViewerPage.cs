@@ -101,9 +101,10 @@ public sealed class ViewerPage(ReadViewer read) : Page
             h.Open(Tag.Dl); h.Class("facts"u8);
             h.Open(Tag.Dt); h.T("photos.fact_day"); h.Close(Tag.Dt);
             h.Open(Tag.Dd);
-            if (p.DayKnown) h.T("photos.fulldate", ("weekday", h.Plain("weekday." + ((int)p.ShownAt.DayOfWeek).ToString(CultureInfo.InvariantCulture))), ("day", p.ShownAt.Day.ToString(CultureInfo.InvariantCulture)),
+            if (p.DayKnown || p.DayFromFile) h.T("photos.fulldate", ("weekday", h.Plain("weekday." + ((int)p.ShownAt.DayOfWeek).ToString(CultureInfo.InvariantCulture))), ("day", p.ShownAt.Day.ToString(CultureInfo.InvariantCulture)),
                 ("month", h.Plain("monthname." + p.ShownAt.Month.ToString(CultureInfo.InvariantCulture))), ("year", p.ShownAt.Year.ToString(CultureInfo.InvariantCulture)), ("time", p.ShownAt.ToString("HH:mm", CultureInfo.InvariantCulture)));
             else h.T("photos.undated");
+            if (p.DayFromFile) { h.Text(" · "); h.T("photos.day_from_file"); }
             h.Close(Tag.Dd);
             h.Open(Tag.Dt); h.T("photos.fact_place"); h.Close(Tag.Dt);
             h.Open(Tag.Dd);

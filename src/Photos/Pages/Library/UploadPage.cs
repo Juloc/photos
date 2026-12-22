@@ -17,6 +17,13 @@ public sealed class UploadPage : Page
         page.Title("photos.upload").Back("/").Layout("narrow stack");
         page.Add(new Card(null,
             new El(Tag.P, new T("photos.upload_intro")).Class("muted"),
-            new FileDrop(PhotoDoors.UploadPath, "file") { Accept = "image/jpeg,image/png,image/gif,image/webp", Multiple = true, TitleKey = "photos.drop_title", HintKey = "photos.drop_hint", SubmitKey = "photos.upload" }));
+            new FileDrop(PhotoDoors.UploadPath, "file") { Accept = "image/jpeg,image/png,image/gif,image/webp", Multiple = true, TitleKey = "photos.drop_title", HintKey = "photos.drop_hint", SubmitKey = "photos.upload", Hidden = [(PhotoDoors.TimesField, "")] },
+            new FileTimesScript()));
+    }
+
+    /// <summary>Loads UploadPage.js, which tells the door the times of the chosen files (a picture without a day taken then stands at its file's time).</summary>
+    private sealed class FileTimesScript : IComponent
+    {
+        public void Write(ref Html h) => h.Use("p/UploadPage.js");
     }
 }

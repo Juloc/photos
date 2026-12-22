@@ -102,6 +102,7 @@ weekday.3 = Mittwoch
 weekday.4 = Donnerstag
 weekday.5 = Freitag
 weekday.6 = Samstag
+photos.day_from_file = Tag aus der Datei
 photos.fact_folder = Ordner
 photos.folder_note = nur gelesen; Löschen blendet es nur hier aus
 photos.original_missing = Das Original fehlt. Zu sehen ist die kleine Kopie.

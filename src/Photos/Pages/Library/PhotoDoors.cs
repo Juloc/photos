@@ -17,6 +17,7 @@ public static class PhotoDoors
     public const string UploadPath = "/api/photos/upload", TilePattern = "/p/{asset}/tile", ViewPattern = "/p/{asset}/view";
     private const int MaxFilesPerRequest = 20;
     private const long Slack = 256 * 1024;
+    public const string TimesField = "times";
 
     public static void MapPhotoDoors(this IEndpointRouteBuilder app)
     {
@@ -86,6 +87,7 @@ public static class PhotoDoors
             var reader = new MultipartReader(boundary, request.Body) { HeadersCountLimit = 16, HeadersLengthLimit = 8 * 1024 };
             var tokenSeen = false;
             var files = 0;
+            long[] times = [];
             MultipartSection? section;
             while ((section = await reader.ReadNextSectionAsync(ct)) is not null)
             {
@@ -98,13 +100,15 @@ public static class PhotoDoors
                     tokenSeen = true;
                     continue;
                 }
+                // the browser's times of the chosen files, in the order of the files (UploadPage.js writes them; without script there are none)
+                if (name == TimesField) { times = Times(await ReadFieldAsync(section, ct)); continue; }
                 if (name != "file" || !(disposition.FileName.HasValue || disposition.FileNameStar.HasValue)) continue;
                 if (++files > MaxFilesPerRequest) { first ??= PhotoErrors.Of(PhotoErrors.Failed); break; }
                 var shown = HeaderUtilities.RemoveQuotes(disposition.FileNameStar).Value ?? HeaderUtilities.RemoveQuotes(disposition.FileName).Value;
                 var taken = await PhotoIntake.TakeAsync(section.Body, root, shown ?? "", maxBytes, ct);
                 if (!taken.Ok) { first ??= taken.Error; continue; }
                 tmp = taken.Value.TmpPath;
-                var saved = await scope.Run(upload, taken.Value, ct);
+                var saved = await scope.Run(upload, files <= times.Length && FileTimes.FromMilliseconds(times[files - 1]) is { } at ? taken.Value with { FileTime = at } : taken.Value, ct);
                 if (File.Exists(tmp)) File.Delete(tmp);       // moved, or a duplicate: the temporary file is never kept
                 tmp = "";
                 if (saved.Ok) stored++; else first ??= saved.Error;
@@ -130,6 +134,9 @@ public static class PhotoDoors
         ctx.Response.Headers.Location = error is null ? "/" : "/upload";
         return Results.Empty;
     }
+
+    private static long[] Times(string? text) =>
+        (text ?? "").Split(',').Take(MaxFilesPerRequest).Select(t => long.TryParse(t, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var ms) ? ms : 0).ToArray();
 
     private static async Task<string?> ReadFieldAsync(MultipartSection section, CancellationToken ct)
     {
