@@ -26,7 +26,8 @@ public static class TakeoutJson
             return new TakeoutFacts(Text(root, "title", MaxTitle), Text(root, "description", MaxDescription), taken, lat, lon, True(root, "favorited"), True(root, "trashed"),
                 taken is null && !root.TryGetProperty("creationTime", out _) && (root.TryGetProperty("date", out _) || root.TryGetProperty("access", out _)));
         }
-        catch (JsonException) { return null; }
+        // a lone half of a surrogate pair is only found when the text is read
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return null; }
     }
 
     private static string? Text(JsonElement e, string name, int max)
@@ -52,7 +53,7 @@ public static class TakeoutJson
     {
         if (!e.TryGetProperty("geoData", out var g) || g.ValueKind != JsonValueKind.Object
             || !g.TryGetProperty("latitude", out var la) || la.ValueKind != JsonValueKind.Number || !g.TryGetProperty("longitude", out var lo) || lo.ValueKind != JsonValueKind.Number) return (null, null);
-        double lat = la.GetDouble(), lon = lo.GetDouble();
+        if (!la.TryGetDouble(out var lat) || !lo.TryGetDouble(out var lon)) return (null, null);
         return Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180 && !(lat == 0 && lon == 0) ? (lat, lon) : (null, null);
     }
 }

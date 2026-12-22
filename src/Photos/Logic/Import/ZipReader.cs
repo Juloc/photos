@@ -25,7 +25,8 @@ public sealed record ZipItem(string Name, long Compressed, long Size, uint Crc, 
 /// </summary>
 public static class ZipReader
 {
-    public const int MaxEntries = 200_000, MaxName = 1024, MaxRatio = 200;
+    // a name (the whole path inside the zip) stays short enough to be kept in an index of the database
+    public const int MaxEntries = 200_000, MaxName = 600, MaxRatio = 200;
     public const long MaxDirectory = 64 * 1024 * 1024;
     private const uint EndSign = 0x06054b50, End64Sign = 0x06064b50, Locator64Sign = 0x07064b50, DirectorySign = 0x02014b50, LocalSign = 0x04034b50;
 

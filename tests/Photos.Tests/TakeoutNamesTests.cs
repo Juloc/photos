@@ -91,6 +91,8 @@ public sealed class TakeoutNamesTests
         Assert.Null(Read("""{"photoTakenTime":{"timestamp":"99999999999999999999"}}""")!.Taken);
         Assert.Null(Read("""{"title":"""));
         Assert.Null(Read("[1,2]"));
+        Assert.Null(Read("{\"title\":\"\\ud800\"}"));
+        Assert.Null(Read("""{"geoData":{"latitude":1e999,"longitude":1}}""")?.Latitude);
         Assert.Null(Read(new string('[', 100)));
         Assert.Null(Read("{\"title\":\"" + new string('x', TakeoutJson.MaxBytes) + "\"}"));
     }
