@@ -8,7 +8,6 @@ class	src/Photos/Components/PhotoGrid.cs	ph-tile
 class	src/Photos/Components/PhotoGrid.cs	ph-wait
 class	src/Photos/Pages/Library/BinPages.cs	ph-bin
 class	src/Photos/Pages/Library/BinPages.cs	ph-bin-text
-class	src/Photos/Pages/Library/CollectionsPages.cs	muted
 class	src/Photos/Pages/Library/UploadPage.cs	muted
 class	src/Photos/Pages/Library/ViewerPage.cs	(expression)
 class	src/Photos/Pages/Library/ViewerPage.cs	actions-row

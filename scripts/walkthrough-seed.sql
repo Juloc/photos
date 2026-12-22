@@ -1,12 +1,10 @@
 -- Rows for the walkthrough (tools/walkthrough.sh): run once in its throwaway database, after the test account exists.
 -- Made-up data only (SEC-06). Every list and table is walked with rows in it, one title long enough to wrap on a phone, and notes on some.
--- Photos of the first person: made-up rows with no file behind them (the tiles are placeholders; some have derived_at set, whose tile the door then answers 404 for: the page draws a
--- calm placeholder behind the picture). Several days, two months, favourites, one photo without a day taken, two in the bin. The ids are fixed so pages can name them.
-insert into assets (id, sha256, path, media_type, bytes, width, height, taken_local, taken_offset, lat, lon, camera, derived_at)
+-- Photos of the first person: made-up rows with no file behind them, so no derived_at: every tile is the calm placeholder (the walkthrough's app has no way to take files; a tile that is said to exist would be a broken picture). Several days, two months, favourites, one photo without a day taken, two in the bin. The ids are fixed so pages can name them.
+insert into assets (id, sha256, path, media_type, bytes, width, height, taken_local, taken_offset, lat, lon, camera)
 select ('00000000-0000-7000-8001-' || lpad(to_hex(n), 12, '0'))::uuid, sha256(('walk-' || n)::text::bytea), 'undated/walk' || n || '.jpg', 'image/jpeg', 2000000 + n * 1000, 4032, 3024,
        case when n <> 7 then date_trunc('day', now())::timestamp - (n / 4) * interval '1 day' - (n % 4) * interval '90 minutes' - case when n > 16 then interval '35 days' else interval '0' end end,
-       case when n <> 7 then 60 end, case when n % 5 = 0 then 52.52 end, case when n % 5 = 0 then 13.405 end, case when n % 2 = 0 then 'Example Phone 1' end,
-       case when n % 3 = 0 then now() end
+       case when n <> 7 then 60 end, case when n % 5 = 0 then 52.52 end, case when n % 5 = 0 then 13.405 end, case when n % 2 = 0 then 'Example Phone 1' end
 from generate_series(1, 24) as n;
 insert into library_items (id, person, asset, favourite, deleted_at, file_name, shown_at)
 select ('00000000-0000-7000-8002-' || lpad(to_hex(n), 12, '0'))::uuid, u.id, ('00000000-0000-7000-8001-' || lpad(to_hex(n), 12, '0'))::uuid, n % 6 = 0,
@@ -83,3 +81,16 @@ with run as (
 )
 update sources set run_id = run.id from run where sources.id = '00000000-0000-7000-8003-000000000004';
 insert into jobs (kind, key, payload, run_after, created_at, updated_at) values ('source', '00000000-0000-7000-8003-000000000004:1:1', '{"source":"00000000-0000-7000-8003-000000000004","generation":1,"part":1}', now() + interval '1 day', now(), now());
+
+-- Albums of the first person: one with pictures, captions and tags, a long name that wraps, and an empty one.
+update library_items set caption = 'A walk by the lake', tags = array['Lake', 'Family'] where asset = '00000000-0000-7000-8001-000000000003';
+insert into albums (id, owner, title)
+select a.id::uuid, u.id, a.title from (values
+  ('00000000-0000-7000-8004-000000000001', 'Summer by the lake'),
+  ('00000000-0000-7000-8004-000000000002', 'Grandmother''s birthday and the long walk home afterwards'),
+  ('00000000-0000-7000-8004-000000000003', 'Empty')
+) as a(id, title), (select id from users order by created_at limit 1) as u;
+insert into album_items (album, item, added_by, position)
+select a.album::uuid, li.id, li.person, row_number() over (partition by a.album order by li.shown_at)
+from (values ('00000000-0000-7000-8004-000000000001', 1, 14), ('00000000-0000-7000-8004-000000000002', 3, 5)) as a(album, lo, hi)
+join library_items li on li.id between ('00000000-0000-7000-8002-' || lpad(to_hex(a.lo), 12, '0'))::uuid and ('00000000-0000-7000-8002-' || lpad(to_hex(a.hi), 12, '0'))::uuid;
